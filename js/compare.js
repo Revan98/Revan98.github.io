@@ -1,4 +1,5 @@
 let comparedResults = { matching: [], nonMatching: [] };
+let comparisonVersion = 0;
 const progressElement = document.getElementById("progressBar");
 const resultsInfo = document.getElementById("compare-results-info");
 
@@ -14,6 +15,8 @@ async function readFile(file) {
   const name = file.name.toLowerCase();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(new Error("File reading was cancelled."));
     reader.onload = (event) => {
       try {
         if (name.endsWith(".xlsx") || name.endsWith(".csv")) {
@@ -46,7 +49,8 @@ function compareRows(row1, row2, prefix1 = "File1_", prefix2 = "File2_") {
 function hasDuplicateKeys(data, key) {
   const seen = new Set();
   for (const row of data) {
-    const keyValue = row[key] == null ? row[key] : String(row[key]).trim();
+    const keyValue = String(row[key] ?? "").trim();
+    if (!keyValue) continue;
     if (seen.has(keyValue)) return true;
     seen.add(keyValue);
   }
@@ -54,8 +58,8 @@ function hasDuplicateKeys(data, key) {
 }
 
 function compareData(firstRows, secondRows, keyColumn, option) {
-  const normalizeKey = (value) =>
-    value === null || value === undefined ? value : String(value).trim();
+  // Give each missing key its own entry so unrelated blank rows never match.
+  const normalizeKey = (value) => String(value ?? "").trim() || Symbol();
   if (hasDuplicateKeys(firstRows, keyColumn) || hasDuplicateKeys(secondRows, keyColumn)) {
     console.warn(
       "Duplicate key values detected; later rows overwrite earlier ones.",
@@ -116,8 +120,25 @@ function renderResultsGrids(matchingRows, nonMatchingRows) {
   );
 }
 
-document.getElementById("compareBtn").addEventListener("click", async () => {
+function clearComparison() {
+  ++comparisonVersion;
   setExportEnabled(false);
+  comparedResults = { matching: [], nonMatching: [] };
+  for (const id of ["matching-table", "nonmatching-table"]) {
+    destroySiteTable(document.getElementById(id));
+  }
+  resultsInfo.textContent = "";
+  progressElement.value = 0;
+}
+
+for (const id of ["file1", "file2", "compareOption"]) {
+  document.getElementById(id).addEventListener("change", clearComparison);
+}
+document.getElementById("keyColumn").addEventListener("input", clearComparison);
+
+document.getElementById("compareBtn").addEventListener("click", async () => {
+  clearComparison();
+  const version = comparisonVersion;
   const file1 = document.getElementById("file1").files[0];
   const file2 = document.getElementById("file2").files[0];
   const keyColumn = document.getElementById("keyColumn").value.trim();
@@ -133,17 +154,17 @@ document.getElementById("compareBtn").addEventListener("click", async () => {
 
   try {
     const firstRows = await readFile(file1);
+    if (version !== comparisonVersion) return;
     progressElement.value = 30;
     const secondRows = await readFile(file2);
+    if (version !== comparisonVersion) return;
     progressElement.value = 60;
     if (!firstRows.length || !secondRows.length) {
-      showToast("One of the files is empty.");
-      return;
+      throw new Error("One of the files is empty.");
     }
 
     if (!(keyColumn in firstRows[0]) || !(keyColumn in secondRows[0])) {
-      showToast(`Key column "${keyColumn}" not found in both files.`);
-      return;
+      throw new Error(`Key column "${keyColumn}" not found in both files.`);
     }
     const { matching, nonMatching } = compareData(firstRows, secondRows, keyColumn, option);
     comparedResults = { matching, nonMatching };
@@ -152,6 +173,7 @@ document.getElementById("compareBtn").addEventListener("click", async () => {
     resultsInfo.textContent = `Comparison complete: ${matching.length} matching, ${nonMatching.length} non-matching rows.`;
     setExportEnabled(matching.length > 0 || nonMatching.length > 0);
   } catch (error) {
+    if (version !== comparisonVersion) return;
     console.error(error);
     showToast("Error: " + error);
     progressElement.value = 0;
