@@ -1,6 +1,7 @@
 let file1Data = [];
 let file2Data = [];
 let mergedResults = null;
+let fileSelection = 0;
 
 const progressElement = document.getElementById("progress");
 const resultsInfo = document.getElementById("merge-results-info");
@@ -74,12 +75,21 @@ async function readExcel(file) {
 }
 
 async function handleFiles() {
+  const selection = ++fileSelection;
   setExportEnabled(false);
   mergedResults = null;
+  file1Data = [];
+  file2Data = [];
+  resultsInfo.textContent = "";
+  const grid = document.getElementById("myGrid");
+  destroySiteTable(grid);
+  grid.style.display = "none";
+  document.getElementById("mergeBtn").disabled = true;
   progressElement.value = 0;
   const file1 = document.getElementById("file1").files[0];
   const file2 = document.getElementById("file2").files[0];
   const selectors = document.getElementById("columnSelectors");
+  selectors.style.display = "none";
 
   if (!file1 || !file2) return;
   if (!/\.xlsx$/i.test(file1.name) || !/\.xlsx$/i.test(file2.name)) {
@@ -88,15 +98,20 @@ async function handleFiles() {
   }
 
   try {
-    file1Data = await readExcel(file1);
-    file2Data = await readExcel(file2);
+    const first = await readExcel(file1);
+    if (selection !== fileSelection) return;
+    const second = await readExcel(file2);
+    if (selection !== fileSelection) return;
+    file1Data = first;
+    file2Data = second;
   } catch (event) {
+    if (selection !== fileSelection) return;
     console.error(event);
     showToast("Could not read the file: " + (event.message || event), "error");
     return;
   }
 
-  if (!file1Data.length || !file2Data.length) return;
+  if (!file1Data.length || !file2Data.length) return showToast("One of the files is empty.");
 
   const idSelect = document.getElementById("idColumn");
   const sourceIdSelect = document.getElementById("sourceIdColumn");
