@@ -681,7 +681,7 @@ function renderPosterContent(context, data, iconMap, width) {
   return y;
 }
 
-async function buildStatPosterDataUrl(governorId) {
+async function buildStatPosterBlob(governorId) {
   const scan = loadScanStats(governorId);
   const profile = loadPlayerProfile(governorId);
   const cityHallLevel = loadCityHallLevel(governorId);
@@ -732,8 +732,9 @@ async function buildStatPosterDataUrl(governorId) {
 
   const posterWidth = POSTER_WIDTH;
   const scratch = document.createElement("canvas");
-  scratch.width = posterWidth;
-  scratch.height = 8000;
+  // Layout uses explicit coordinates and font metrics, independent of the bitmap size.
+  scratch.width = 1;
+  scratch.height = 1;
   const measuredHeight = renderPosterContent(
     scratch.getContext("2d"),
     data,
@@ -753,5 +754,8 @@ async function buildStatPosterDataUrl(governorId) {
   drawPosterBackground(context, posterWidth, Math.ceil(measuredHeight));
   renderPosterContent(context, data, iconMap, posterWidth);
 
-  return canvas.toDataURL("image/png");
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => {
+    if (blob) resolve(blob);
+    else reject(new Error("Could not encode the player poster"));
+  }, "image/png"));
 }
