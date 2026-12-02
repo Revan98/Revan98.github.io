@@ -7,7 +7,16 @@ function searchPlayers(query) {
 
 let databaseReady = false;
 
-loadEquipmentReferenceData(["inscriptions", "skins"]);
+let playerCardToken = 0;
+let posterUrl = null;
+
+function releasePlayerCard() {
+  ++playerCardToken;
+  activePlayerBundle = null;
+  document.getElementById("pc-scan-stats").replaceChildren();
+  if (posterUrl) URL.revokeObjectURL(posterUrl);
+  posterUrl = null;
+}
 
 const EQUIPMENT_SLOTS = [
   { key: "helm", label: "Helm", id: "helmet" },
@@ -37,19 +46,22 @@ function getEquipmentRarityByName(name) {
   return "unknown";
 }
 
-async function renderStatCard(governorId) {
+async function renderStatCard(governorId, token) {
   const element = document.getElementById("pc-scan-stats");
   element.style.display = "";
   element.innerHTML = `<div class="poster-loading"><div class="spinner"></div><span>Building player card image…</span></div>`;
 
   try {
-    const dataUrl = await buildStatPosterDataUrl(governorId);
+    const blob = await buildStatPosterBlob(governorId);
+    if (token !== playerCardToken) return;
+    posterUrl = URL.createObjectURL(blob);
     element.innerHTML = `
-      <img class="poster-image" src="${dataUrl}" alt="Player stat card" draggable="false">
-      <a class="poster-download" href="${dataUrl}" download="player-${escapeHtml(String(governorId))}.png">
+      <img class="poster-image" src="${posterUrl}" alt="Player stat card" draggable="false">
+      <a class="poster-download" href="${posterUrl}" download="player-${escapeHtml(String(governorId))}.png">
         <i class="fa-solid fa-download"></i> Download image
       </a>`;
   } catch (event) {
+    if (token !== playerCardToken) return;
     console.error("renderStatCard:", event);
     element.innerHTML = `<div class="pc-equip-empty">Could not build the player image.</div>`;
   }
@@ -62,11 +74,15 @@ async function renderPlayerCard(governorId) {
     return;
   }
 
+  releasePlayerCard();
+  const token = playerCardToken;
   showState("loading");
 
   {
     try {
-      await loadPlayerBundle(safeId);
+      const [bundle] = await Promise.all([loadPlayerBundle(safeId), loadEquipmentReferenceData(["inscriptions", "skins"])]);
+      if (token !== playerCardToken) return;
+      activePlayerBundle = { id: safeId, bundle };
       const kingdomId = detectKingdom(safeId);
 
       if (!kingdomId) {
@@ -77,7 +93,7 @@ async function renderPlayerCard(governorId) {
           return;
         }
 
-        renderStatCard(safeId);
+        renderStatCard(safeId, token);
 
         document.getElementById("section-history").style.display = "none";
         document.getElementById("pc-farm-owner-section").style.display = "none";
@@ -107,7 +123,7 @@ async function renderPlayerCard(governorId) {
       const farmOwner = isFarm ? loadFarmOwner(safeId) : null;
       const history = loadGovernorHistory(safeId);
 
-      renderStatCard(safeId);
+      renderStatCard(safeId, token);
 
       renderHistoryCards(history);
 
@@ -137,6 +153,7 @@ async function renderPlayerCard(governorId) {
       initCollapsibleSections();
       showState("card");
     } catch (error) {
+      if (token !== playerCardToken) return;
       console.error(error);
       showState("search");
       showError("Error loading player data: " + String(error));
@@ -206,6 +223,7 @@ function showError(message) {
 }
 
 document.getElementById("back-btn").addEventListener("click", () => {
+  releasePlayerCard();
   showState("search");
   document.getElementById("player-id-input").focus();
 });
