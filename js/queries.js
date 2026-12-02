@@ -50,22 +50,20 @@ function loadGovernorSeries(governorId) {
   });
 }
 
-const playerBundles = new Map();
+let activePlayerBundle = null;
 
 async function loadPlayerBundle(governorId, kingdomId = null) {
   const id = normalizeNumericId(governorId);
   if (!id) return null;
-  const bundle = await supabaseRpc("player_card", {
+  return supabaseRpc("player_card", {
     p_gov: Number(id),
     p_kd: kingdomId,
     p_first_sums: FIRST_KVK_WITH_SUMS,
   });
-  playerBundles.set(id, bundle);
-  return bundle;
 }
 
 function getPlayerBundle(governorId) {
-  return playerBundles.get(String(normalizeNumericId(governorId))) ?? null;
+  return activePlayerBundle?.id === normalizeNumericId(governorId) ? activePlayerBundle.bundle : null;
 }
 
 function detectKingdom(governorId) {
