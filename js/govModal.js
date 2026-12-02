@@ -256,6 +256,9 @@ let governorModalToken = 0;
 
 async function openGovernorModal(governorId, governorName) {
   const token = ++governorModalToken;
+  destroyChart();
+  chartSeries = [];
+  activePlayerBundle = null;
   const overlay = document.getElementById("govModalOverlay");
   const body = document.getElementById("govModalBody");
   const subtitle = document.getElementById("govModalSubtitle");
@@ -296,8 +299,9 @@ async function openGovernorModal(governorId, governorName) {
       }
     };
     try {
-      await Promise.all([loadPlayerBundle(governorId, kvkContext.kd), loadEquipmentReferenceData()]);
+      const [bundle] = await Promise.all([loadPlayerBundle(governorId, kvkContext.kd), loadEquipmentReferenceData()]);
       if (token !== governorModalToken) return;
+      activePlayerBundle = { id: governorId, bundle };
       const history = loadGovernorHistory(governorId);
       const farmOwner = loadFarmOwner(governorId);
       const farms = loadGovernorFarms(governorId);
@@ -342,12 +346,14 @@ async function openGovernorModal(governorId, governorName) {
         safeRender("equipment", () => renderEquipmentSection(governorId)) +
         "</div>";
       updateChart(governorId).catch((error) => {
+        if (token !== governorModalToken) return;
         console.error("updateChart:", error);
         const canvas = document.querySelector("#modal-chart");
         if (canvas?.parentElement)
           canvas.parentElement.innerHTML = `<div class="gov-modal-empty">Could not load the chart.</div>`;
       });
     } catch (error) {
+      if (token !== governorModalToken) return;
       console.error("openGovernorModal:", error);
       body.innerHTML = `<div class="gov-modal-empty">Error: ${escapeHtml(String(error))}</div>`;
     }
@@ -355,7 +361,11 @@ async function openGovernorModal(governorId, governorName) {
 }
 
 function closeGovernorModal() {
+  ++governorModalToken;
   destroyChart();
+  chartSeries = [];
+  activePlayerBundle = null;
+  document.getElementById("govModalBody").replaceChildren();
   document.getElementById("govModalOverlay").classList.remove("open");
   document.body.style.overflow = "";
 }
