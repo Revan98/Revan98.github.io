@@ -122,7 +122,7 @@
   margin-bottom: 2px;
 }
 .player-crown {
-  animation: crownFloat 2.6s ease-in-out infinite;
+  animation: crownFloat 2.6s ease-in-out 2;
 }
 @keyframes crownFloat {
   0%,
@@ -937,6 +937,12 @@
 @keyframes timeline-pulse {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--chart-line) 55%, transparent); }
   100% { box-shadow: 0 0 0 10px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-crown,
+  .timeline-point.is-next .timeline-dot {
+    animation: none;
+  }
 }
 .timeline-label {
   position: absolute;
