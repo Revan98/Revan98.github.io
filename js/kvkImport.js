@@ -29,8 +29,9 @@ function normalizeImportDate(sheetName) {
     const [day, month, year] = name.split("_");
     isoDate = `${year}-${month}-${day}`;
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || Number.isNaN(Date.parse(isoDate))) return null;
-  return isoDate;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const date = new Date(isoDate);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate ? isoDate : null;
 }
 
 function toStatRow(row, headers) {
