@@ -253,11 +253,13 @@ async function doSearch() {
     return;
   }
   hideSuggestions();
+  const ticket = suggestTicket;
   if (normalizeNumericId(value)) {
     document.getElementById("search-error").style.display = "none";
     renderPlayerCard(value);
   } else {
     const matches = await searchPlayers(value);
+    if (ticket !== suggestTicket) return;
     if (!matches.length) {
       showError(`No player found matching "${value}".`);
       return;
@@ -297,6 +299,7 @@ function showSuggestions(matches) {
 }
 
 function hideSuggestions() {
+  ++suggestTicket;
   suggestionsElement.style.display = "none";
   suggestionsElement.innerHTML = "";
   activeSuggestionIndex = -1;
@@ -312,15 +315,9 @@ function selectSuggestion(id) {
 inputElement.addEventListener("input", () => {
   if (!databaseReady) return;
   const value = inputElement.value.trim();
-  if (!value || normalizeNumericId(value)) {
-    hideSuggestions();
-    return;
-  }
-  if (value.length < 2) {
-    hideSuggestions();
-    return;
-  }
-  const ticket = ++suggestTicket;
+  hideSuggestions();
+  if (value.length < 2 || normalizeNumericId(value)) return;
+  const ticket = suggestTicket;
   searchPlayers(value).then((matches) => {
     if (ticket !== suggestTicket) return;
     if (matches.length) showSuggestions(matches);
@@ -364,7 +361,5 @@ inputElement.addEventListener("keydown", (event) => {
     items[activeSuggestionIndex].scrollIntoView({ block: "nearest" });
 });
 
-inputElement.addEventListener("blur", () => {
-  setTimeout(hideSuggestions, 150);
-});
+inputElement.addEventListener("blur", hideSuggestions);
 searchButton.addEventListener("click", doSearch);
