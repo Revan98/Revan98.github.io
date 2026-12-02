@@ -133,18 +133,22 @@ async function showExistingScans() {
 }
 
 scanFileInput.addEventListener("change", async () => {
+  const file = scanFileInput.files[0];
   scanRows = [];
+  setStatus(scanStatus, "Choose a scan file.");
   scanColumns.textContent = "";
   updateScanWarning();
   updateScanButton();
-  if (!scanFileInput.files.length) return;
+  if (!file) return;
   if (!window.XLSX) {
     setStatus(scanStatus, "The Excel reader failed to load. Reload the page.", "err");
     return;
   }
   try {
     setStatus(scanStatus, "Reading the file…");
-    const { rows, match } = parseScanSheet(await readWorkbook(scanFileInput.files[0]));
+    const workbook = await readWorkbook(file);
+    if (scanFileInput.files[0] !== file) return;
+    const { rows, match } = parseScanSheet(workbook);
     const blocked = match.missing.some((field) => field.required);
     scanColumns.textContent = describeScan(match, rows.length);
     if (blocked || !rows.length) {
@@ -161,6 +165,7 @@ scanFileInput.addEventListener("change", async () => {
     updateScanWarning();
     setStatus(scanStatus, "Ready to import.");
   } catch (event) {
+    if (scanFileInput.files[0] !== file) return;
     console.error("Scan file:", event);
     setStatus(scanStatus, "Could not read the file: " + event.message, "err");
   }
@@ -176,20 +181,23 @@ async function runScanImport() {
   }
 
   scanImporting = true;
+  const rows = scanRows;
+  scanFileInput.disabled = true;
+  scanDateInput.disabled = true;
   updateScanButton();
   scanProgress.value = 0;
   try {
     let sent = 0;
-    for (let index = 0; index < scanRows.length; index += ROWS_PER_REQUEST) {
-      setStatus(scanStatus, `Importing… ${sent.toLocaleString()} / ${scanRows.length.toLocaleString()} players`);
-      const chunk = scanRows.slice(index, index + ROWS_PER_REQUEST);
+    for (let index = 0; index < rows.length; index += ROWS_PER_REQUEST) {
+      setStatus(scanStatus, `Importing… ${sent.toLocaleString()} / ${rows.length.toLocaleString()} players`);
+      const chunk = rows.slice(index, index + ROWS_PER_REQUEST);
       await supabaseRpc("scan_import", { p_date: date, p_rows: chunk }, { auth: true });
       sent += chunk.length;
-      scanProgress.value = Math.round((sent / scanRows.length) * 100);
+      scanProgress.value = Math.round((sent / rows.length) * 100);
     }
     setStatus(
       scanStatus,
-      `Imported ${scanRows.length.toLocaleString()} players for ${date}. The newest scan date is the one the Player Card shows.`,
+      `Imported ${rows.length.toLocaleString()} players for ${date}. The newest scan date is the one the Player Card shows.`,
       "ok",
     );
     showToast("Scan imported.", "success");
@@ -204,6 +212,8 @@ async function runScanImport() {
     }
   } finally {
     scanImporting = false;
+    scanFileInput.disabled = false;
+    scanDateInput.disabled = false;
     updateScanButton();
   }
 }
