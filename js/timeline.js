@@ -29,7 +29,7 @@ function renderTimeline(root, data) {
   const TIMELINE_TITLE = data.title || "";
   const EVENTS = data.events;
   const SERIES = Array.isArray(data.series) ? data.series : [];
-  if (timelineTimer) clearInterval(timelineTimer);
+  clearTimeout(timelineTimer);
 
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -128,10 +128,12 @@ function renderTimeline(root, data) {
     }
   }
 
+  let lastEventTime = end;
   const seriesUpdaters = SERIES.map((series) => {
     const first = Date.parse(series.first);
     const times = Array.from({ length: series.count }, (_, i) => first + i * series.everyHours * 3600000);
     const sStart = times[0];
+    if (times.length) lastEventTime = Math.max(lastEventTime, times[times.length - 1]);
     const sSpan = Math.max(1, times[times.length - 1] - sStart);
 
     const block = document.createElement("div");
@@ -191,8 +193,8 @@ function renderTimeline(root, data) {
   function updateAll() {
     update();
     seriesUpdaters.forEach((fn) => fn());
+    if (Date.now() < lastEventTime) timelineTimer = setTimeout(updateAll, 60000);
   }
 
   updateAll();
-  timelineTimer = setInterval(updateAll, 60000);
 }
