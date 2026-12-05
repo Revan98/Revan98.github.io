@@ -262,10 +262,7 @@ async function openGovernorModal(governorId, governorName) {
   const overlay = document.getElementById("govModalOverlay");
   const body = document.getElementById("govModalBody");
   const subtitle = document.getElementById("govModalSubtitle");
-  const vipElement = document.getElementById("govModalVip");
   const safeGovernorId = normalizeNumericId(governorId);
-
-  if (vipElement) vipElement.innerHTML = "";
 
   const editLink = document.getElementById("edit-eq");
   if (editLink) {
@@ -307,8 +304,6 @@ async function openGovernorModal(governorId, governorName) {
       const farms = loadGovernorFarms(governorId);
       const farmKvK = loadFarmKvKStats(governorId);
       const profile = loadPlayerProfile(governorId);
-      if (vipElement)
-        vipElement.innerHTML = renderVipBadge(profile ? profile.vip_level : "");
       const chartSection = `
 	    <div class="modal-chart-section">
 	      <div class="chart-stat-buttons" role="group" aria-label="Chart stat">${renderChartButtons()}</div>
@@ -343,6 +338,7 @@ async function openGovernorModal(governorId, governorName) {
         safeRender("farmKvK", () => renderFarmKvKBoxes(farmKvK)) +
         "</div>" +
         '<div class="gov-modal-tab-pane" id="govTabPane-equipment" style="display:none;">' +
+        renderVipBadge(profile?.vip_level) +
         safeRender("equipment", () => renderEquipmentSection(governorId)) +
         "</div>";
       updateChart(governorId).catch((error) => {
