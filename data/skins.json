@@ -1050,6 +1050,13 @@
       "slot": "Skin",
       "rarity": "Purple"
     },
+    "darkdescender": {
+      "name": "Dark Descender",
+      "stats": ["Cavalry Health +20%"],
+      "description": [],
+      "slot": "Skin",
+      "rarity": "Gold"
+    },
     "charon": {
       "name": "Dirge of Charon",
       "stats": ["Gathering Speed +10%"],
