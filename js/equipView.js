@@ -104,10 +104,11 @@ function renderPairsSection(row) {
       <div class="pair-cards">${pairCards}</div>`;
 }
 function renderVipBadge(vipLevel) {
-  if (isEmptyValue(vipLevel)) return "";
-  const level = escapeHtml(String(vipLevel).trim());
+  const level = String(vipLevel).trim();
+  if (!/^(?:[0-9]|1[0-9]|20)$/.test(level)) return "";
+  const icon = level === "20" ? "svip" : `vip${level}`;
   const label = level === "20" ? "SVIP" : `VIP ${level}`;
-  return `<span class="vip-badge" title="VIP Level ${level}"><i class="fa-solid fa-crown"></i>${label}</span>`;
+  return `<img class="vip-badge" src="icons/vipico/${icon}.webp" alt="${label}" title="${label}">`;
 }
 
 function renderSingleSkinItem(skinCode) {
