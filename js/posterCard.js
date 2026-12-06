@@ -399,15 +399,24 @@ function buildSkinsList(skinsRow) {
 }
 
 function renderPosterContent(context, data, iconMap, width) {
-  const { scan, profile, ch: cityHallLevel, accType: accountType, marches, armaments, pairs, skins } = data;
+  const { scan, ch: cityHallLevel, accType: accountType, marches, armaments, pairs, skins } = data;
   const padX = POSTER_PAD_X;
   const contentWidth = width - padX * 2;
   const centerX = width / 2;
   let y = 36;
 
+  const vipIcon = iconMap.get(data.vipSource);
+  let name = data.name;
+  if (vipIcon) {
+    const scale = Math.min(192 / vipIcon.width, 144 / vipIcon.height);
+    const badgeWidth = vipIcon.width * scale;
+    context.drawImage(vipIcon, padX, 16, badgeWidth, vipIcon.height * scale);
+    name = posterTruncate(context, name, "700 26px 'DM Sans', sans-serif", width - 2 * (padX + badgeWidth + 12));
+  }
+
   posterText(
     context,
-    data.name,
+    name,
     centerX,
     y + 26,
     "700 26px 'DM Sans', sans-serif",
@@ -415,11 +424,6 @@ function renderPosterContent(context, data, iconMap, width) {
   );
   posterText(context, `ID ${data.govId}`, centerX, y + 52, "13px monospace", "#b9a8f5");
   const badgeParts = [];
-  if (profile?.vip_level && !isEmptyValue(profile.vip_level)) {
-    badgeParts.push(
-      String(profile.vip_level) === "20" ? "SVIP" : `VIP ${profile.vip_level}`,
-    );
-  }
   if (cityHallLevel) badgeParts.push(`CH ${cityHallLevel}`);
   if (accountType === "farm") badgeParts.push("Farm Account");
   if (accountType === "main") badgeParts.push("Main Account");
@@ -696,6 +700,8 @@ async function buildStatPosterBlob(governorId) {
   const skins = buildSkinsList(skinsRow);
 
   const iconSrcs = new Set();
+  const vipSource = vipIconPath(profile?.vip_level);
+  if (vipSource) iconSrcs.add(vipSource);
   marches.forEach((march) =>
     march.slots.forEach(({ itemName }) => {
       if (!isEmptyValue(itemName)) iconSrcs.add(iconPath(itemName, "item"));
@@ -721,7 +727,7 @@ async function buildStatPosterBlob(governorId) {
     govId: String(governorId),
     snapDate: scan ? scan.snapDate : "",
     scan,
-    profile,
+    vipSource,
     ch: cityHallLevel,
     accType: accountType,
     marches,
@@ -732,7 +738,6 @@ async function buildStatPosterBlob(governorId) {
 
   const posterWidth = POSTER_WIDTH;
   const scratch = document.createElement("canvas");
-  // Layout uses explicit coordinates and font metrics, independent of the bitmap size.
   scratch.width = 1;
   scratch.height = 1;
   const measuredHeight = renderPosterContent(
