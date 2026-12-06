@@ -105,10 +105,10 @@ function renderPairsSection(row) {
 }
 function renderVipBadge(vipLevel) {
   const level = String(vipLevel).trim();
-  if (!/^(?:[0-9]|1[0-9]|20)$/.test(level)) return "";
-  const icon = level === "20" ? "svip" : `vip${level}`;
+  const source = vipIconPath(level);
+  if (!source) return "";
   const label = level === "20" ? "SVIP" : `VIP ${level}`;
-  return `<img class="vip-badge" src="icons/vipico/${icon}.webp" alt="${label}" title="${label}">`;
+  return `<img class="vip-badge" src="${source}" alt="${label}" title="${label}">`;
 }
 
 function renderSingleSkinItem(skinCode) {
