@@ -183,6 +183,12 @@ function getAbilityTier(name) {
   return info ? info.rarity : "gray";
 }
 
+function vipIconPath(vipLevel) {
+  const level = String(vipLevel).trim();
+  if (!/^(?:[0-9]|1[0-9]|20)$/.test(level)) return "";
+  return `icons/vipico/${level === "20" ? "svip" : `vip${level}`}.webp`;
+}
+
 function iconPath(name, kind) {
   const folder =
     kind === "commander"
