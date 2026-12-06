@@ -9,18 +9,18 @@
         { "name": "Pass 4 (Z5)", "at": "2026-11-27T15:33:00Z" },
         { "name": "Pass 5 (Free Z6)", "at": "2026-12-05T15:33:00Z" },
         { "name": "Duels of Heroes", "at": "2026-12-05T15:33:00Z" },
-        { "name": "Altar of Darkness (1st)", "at": "2026-12-07T16:03:00Z" },
-        { "name": "Altar of Darkness (2nd)", "at": "2026-12-11T06:03:00Z" },
-        { "name": "Altar of Darkness (3rd)", "at": "2026-12-14T20:03:00Z" },
-        { "name": "Pass 7 Clash", "at": "2026-12-17T16:03:00Z" },
-        { "name": "Pass 8 (KL)", "at": "2026-12-20T16:03:00Z" },
-        { "name": "Ziggurat Capture", "at": "2026-12-26T16:03:00Z" },
-        { "name": "Pass 5 Unsealed", "at": "2026-12-29T16:03:00Z" },
-        { "name": "Pass 4 Unsealed", "at": "2027-01-02T16:03:00Z" }
+        { "name": "Altar of Darkness (1st)", "at": "2026-12-07T19:15:00Z" },
+        { "name": "Altar of Darkness (2nd)", "at": "2026-12-11T09:15:00Z" },
+        { "name": "Altar of Darkness (3rd)", "at": "2026-12-14T23:15:00Z" },
+        { "name": "Pass 7 Clash", "at": "2026-12-17T19:15:00Z" },
+        { "name": "Pass 8 (KL)", "at": "2026-12-20T19:15:00Z" },
+        { "name": "Ziggurat Capture", "at": "2026-12-26T19:15:00Z" },
+        { "name": "Pass 5 Unsealed", "at": "2026-12-29T19:15:00Z" },
+        { "name": "Pass 4 Unsealed", "at": "2027-01-02T19:15:00Z" }
       ],
       "series": [
         { "name": "Ancient Ruins", "everyHours": 40, "count": 28, "first": "2026-11-24T15:33:00Z" },
-        { "name": "Altar of Darkness", "everyHours": 86, "count": 10, "first": "2026-12-07T16:03:00Z" }
+        { "name": "Altar of Darkness", "everyHours": 86, "count": 10, "first": "2026-12-07T19:15:00Z" }
       ]
     }
   }
