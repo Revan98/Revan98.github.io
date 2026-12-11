@@ -143,6 +143,8 @@
     "marshal": { "name": "William Marshal" },
     "yik": { "name": "Yahya ibn Khalid" },
     "yido": { "name": "Yi Do" },
+    "cleopatraprime": { "name": "Cleopatra VII" },
+    "jcprime": { "name": "Julius Caesar" },  
     "selim": { "name": "Selim I" }
   }
 }
