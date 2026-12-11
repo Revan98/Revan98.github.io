@@ -1171,9 +1171,33 @@
       "type": "Delta II"
     },
     "impervious": {
-      "name": "Impervious:",
+      "name": "Impervious",
       "description": "The wielder’s troop gains 2% damage resistance, and an additional 3% skill damage resistance. When their troop launches basic attacks, it has a 65% chance to take 3% less damage for 3 seconds. This effect can stack up to 5 times, and its duration resets whenever it gains another stack.",
       "rarity": "gold",
+      "type": "Delta II"
+    },
+    "driven": {
+      "name": "Driven",
+      "description": "When the wielder's troop launches basic attacks, there is a 15% chance for its next combo attack in the next 10 seconds to ignore 40% of the hit troop's Defense.",
+      "rarity": "blue",
+      "type": "Delta II"
+    },
+    "burst": {
+      "name": "Burst",
+      "description": "The wielder's troop gains a 2% boost to combo attack damage dealt. Combo attacks launched by their troop are 8% more likely to trigger effects triggered by launching a basic attack. When their troop launches basic attacks, it has a 15% chance to deal 5% more combo attack damage for 3 seconds.",
+      "rarity": "blue",
+      "type": "Delta II"
+    },
+    "steady": {
+      "name": "Impervious:",
+      "description": "The wielder's troop gains 1.5% damage resistance, and an additional 1.5% skill damage resistance.",
+      "rarity": "blue",
+      "type": "Delta II"
+    },
+    "surge": {
+      "name": "Surge",
+      "description": "The wielder's troop gains a 5% boost to combo attack damage dealt.",
+      "rarity": "blue",
       "type": "Delta II"
     },
     "ragingtide": {
