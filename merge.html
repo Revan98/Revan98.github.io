@@ -50,7 +50,7 @@
 
         <label class="theme-toggle">
           <i class="fa-solid fa-sun" style="font-size: 16px"></i>
-          <input type="checkbox" id="toggle-theme" />
+          <input type="checkbox" id="toggle-theme" role="switch" aria-label="Dark mode" />
           <span class="toggle-slider"></span>
           <i class="fa-solid fa-moon" style="font-size: 16px"></i>
         </label>
@@ -61,37 +61,33 @@
       <div class="container">
         <section class="card">
           <div class="put-in-row">
-            <label>File 1 (Base):</label>
+            <label for="file1">Base file (.xlsx)</label>
             <input type="file" id="file1" class="file" accept=".xlsx" />
           </div>
 
-          <div class="put-in-row">
-            <label>File 2 (Merge Source):</label>
-            <input type="file" id="file2" class="file" accept=".xlsx" />
-          </div>
+          <div id="merge-results-info" role="status">Choose a file to load ch_levels from Supabase.</div>
+          <button type="button" id="retrySource" class="primary" hidden>Retry loading ch_levels</button>
 
-          <div id="columnSelectors" style="display: none">
+          <div id="columnSelectors" hidden>
             <div class="put-in-row">
-              <label for="idColumn">Select File 1 ID column:</label>
+              <label for="idColumn">Excel ID column</label>
               <select id="idColumn" class="file"></select>
             </div>
 
             <div class="put-in-row">
-              <label for="sourceIdColumn">Select File 2 ID column:</label>
+              <label for="sourceIdColumn">ch_levels ID column</label>
               <select id="sourceIdColumn" class="file"></select>
             </div>
 
             <div class="put-in-row">
-              <label for="mergeColumn"
-                >Select column to merge from File 2:</label
-              >
+              <label for="mergeColumn">Column to merge from ch_levels</label>
               <select id="mergeColumn" class="file"></select>
             </div>
           </div>
 
           <div class="put-in-row">
             <button id="mergeBtn" class="primary" disabled>Merge</button>
-            <progress id="progress" max="100" value="0"></progress>
+            <progress id="progress" aria-label="Merge progress" max="100" value="0"></progress>
           </div>
 
           <div class="put-in-row">
@@ -100,7 +96,6 @@
             <button id="export-json" class="primary">Export JSON</button>
           </div>
 
-          <div id="merge-results-info">No merged data yet.</div>
           <div id="myGrid"></div>
         </section>
       </div>
@@ -109,7 +104,7 @@
     <footer>
       <div class="footer-bottom">
         <div class="footer-container">
-          <span>Merge two .xlsx files.</span>
+          <span>Merge an Excel file with a column from Supabase (ch_levels).</span>
         </div>
       </div>
     </footer>
@@ -126,6 +121,7 @@
       crossorigin="anonymous"
     ></script>
     <script src="js/common.js"></script>
+    <script src="js/supabase.js"></script>
     <script src="js/siteTable.js"></script>
     <script src="js/exportUtils.js"></script>
     <script src="js/merge.js"></script>

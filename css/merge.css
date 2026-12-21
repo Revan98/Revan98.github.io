@@ -1,4 +1,23 @@
+#merge-results-info {
+  margin: 12px 0 4px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+#file1,
+#columnSelectors,
+#columnSelectors .file {
+  max-width: 100%;
+}
+
+@media (min-width: 500px) {
+  #columnSelectors .put-in-row {
+    justify-content: flex-end;
+  }
+}
+
 #myGrid {
   display: none;
+  margin-top: 16px;
   width: 100%;
 }

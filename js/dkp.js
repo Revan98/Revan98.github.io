@@ -24,6 +24,20 @@
 
   const file1Element = document.getElementById("file1");
   const file2Element = document.getElementById("file2");
+  const deadsAdjustment = document.getElementById("deads-adjustment");
+  const enablePenalties = document.getElementById("enable-deads-penalties");
+  const defaultPercent = document.getElementById("deads-default-percent");
+  const penaltySection = document.getElementById("deads-penalties");
+  const penaltyList = document.getElementById("deads-penalty-rows");
+  const penaltyTemplate = document.getElementById("deads-penalty-template");
+  const penaltyRows = new Map();
+  const playerNames = new Map();
+  const deadsCount = document.getElementById("deads-count");
+  const deadsClear = document.getElementById("deads-clear");
+  const deadsPicker = document.getElementById("deads-picker");
+  const deadsSearch = document.getElementById("deads-search");
+  const deadsSelectAll = document.getElementById("deads-select-all");
+  const deadsPlayers = document.getElementById("deads-players");
   const runButton = document.getElementById("run-dkp");
   const progressElement = document.getElementById("progress");
   const resultsInfo = document.getElementById("results-info");
@@ -249,6 +263,18 @@
     renderPowerRanges();
   });
 
+  // The player picker and the calculation share the same parsed scans.
+  const scanCache = new WeakMap();
+  function readScan(file) {
+    if (!scanCache.has(file)) {
+      scanCache.set(file, readSpreadsheetFile(file).catch((error) => {
+        scanCache.delete(file);
+        throw error;
+      }));
+    }
+    return scanCache.get(file);
+  }
+
   async function readSpreadsheetFile(file) {
     if (!file) throw new Error("No file provided");
     const arrBuf = await file.arrayBuffer();
@@ -281,6 +307,200 @@
         else normalized[columnKey] = value;
       });
       return normalized;
+    });
+  }
+
+  function createPenaltyRow(id) {
+    const row = penaltyTemplate.content.firstElementChild.cloneNode(true);
+    const player = row.querySelector("strong");
+    const type = row.querySelector("select");
+    const percent = row.querySelector(".penalty-percent");
+    const fixed = row.querySelector(".penalty-fixed");
+    row.dataset.playerId = id;
+    type.setAttribute("aria-label", `Penalty type for ${id}`);
+    percent.setAttribute("aria-label", `Percentage reduction for ${id}`);
+    fixed.setAttribute("aria-label", `Fixed deduction for ${id}`);
+    percent.placeholder = defaultPercent.value;
+    type.addEventListener("change", () => {
+      percent.hidden = type.value === "fixed";
+      fixed.hidden = type.value !== "fixed";
+      if (enablePenalties.checked) resetResults();
+    });
+    return { row, player, type, percent, fixed };
+  }
+
+  function syncPenaltyRows() {
+    // Include checked players even when the current search hides them.
+    const ids = new Set();
+    for (const input of deadsPlayers.querySelectorAll("input:checked")) ids.add(input.value);
+    for (const [id, fields] of penaltyRows) {
+      if (!ids.has(id)) {
+        fields.row.remove();
+        penaltyRows.delete(id);
+      }
+    }
+    const list = document.createDocumentFragment();
+    for (const id of ids) {
+      if (!penaltyRows.has(id)) {
+        const fields = createPenaltyRow(id);
+        penaltyRows.set(id, fields);
+        list.append(fields.row);
+      }
+      const name = playerNames.get(id);
+      const { player } = penaltyRows.get(id);
+      const title = name ? `${id} — ${name}` : id;
+      if (player.textContent !== title) player.textContent = title;
+    }
+    penaltyList.append(list);
+    deadsCount.textContent = `${penaltyRows.size} selected`;
+    deadsClear.disabled = !penaltyRows.size;
+    penaltySection.hidden = !penaltyRows.size;
+    if (enablePenalties.checked) resetResults();
+  }
+
+  function readDeadsPenalties() {
+    const penalties = new Map();
+    if (!enablePenalties.checked) return penalties;
+
+    function invalid(field, message) {
+      field.focus();
+      showToast(message, "error");
+      return null;
+    }
+
+    if (!penaltyRows.size) {
+      deadsPicker.open = true;
+      return invalid(deadsSearch, "Select at least one player from the scans for the deads penalty.");
+    }
+    for (const [id, { type, percent, fixed }] of penaltyRows) {
+      if (type.value === "fixed") {
+        const amount = fixed.valueAsNumber;
+        if (!Number.isSafeInteger(amount) || amount < 0) {
+          return invalid(fixed, `Enter a whole number of zero or more for player ${id}'s fixed deduction.`);
+        }
+        penalties.set(id, { type: "fixed", value: amount });
+      } else {
+        const field = percent.value === "" && !percent.validity.badInput ? defaultPercent : percent;
+        const value = field.valueAsNumber;
+        if (!Number.isFinite(value) || value < 0 || value > 100) {
+          const label = field === defaultPercent ? "the default" : `player ${id}`;
+          return invalid(field, `Enter a percentage from 0 to 100 for ${label}.`);
+        }
+        penalties.set(id, { type: "percent", value });
+      }
+    }
+    return penalties;
+  }
+
+  function adjustedDeadsGain(gain, penalty) {
+    if (!penalty || gain <= 0) return gain;
+    if (penalty.type === "fixed") return Math.max(0, gain - penalty.value);
+    return Math.round(gain - gain * penalty.value / 100);
+  }
+
+  function resetResults() {
+    if (!lastResults) return;
+    lastResults = null;
+    setExportEnabled(false);
+    const table = document.getElementById("result-table");
+    destroySiteTable(table);
+    table.style.display = "none";
+    progressElement.value = 0;
+    resultsInfo.textContent = "Calculate DKP again to update the results.";
+  }
+
+  function filterDeadsPlayers() {
+    const search = deadsSearch.value.trim().toLowerCase();
+    let shown = 0;
+    for (const label of deadsPlayers.querySelectorAll("label")) {
+      label.hidden = !label.textContent.toLowerCase().includes(search);
+      if (!label.hidden) shown++;
+    }
+    deadsSelectAll.disabled = !shown;
+    deadsSelectAll.textContent = shown ? `Select all shown (${shown})` : "No matches";
+  }
+
+  async function loadDeadsPlayers() {
+    const files = [file1Element.files[0], file2Element.files[0]];
+    deadsSelectAll.disabled = true;
+    deadsSelectAll.textContent = "Select all shown";
+    if (!files.some(Boolean)) {
+      deadsPlayers.textContent = "Choose a scan above to list players.";
+      syncPenaltyRows();
+      return;
+    }
+
+    deadsPlayers.textContent = "Reading players…";
+    const isCurrent = () => files[0] === file1Element.files[0] && files[1] === file2Element.files[0];
+    try {
+      const scans = await Promise.all(files.filter(Boolean).map(readScan));
+      if (!isCurrent()) return;
+      playerNames.clear();
+      for (const scan of scans) {
+        for (const row of scan) {
+          const id = normalizeNumericId(row.ID);
+          if (id) playerNames.set(id, row.Name ?? playerNames.get(id) ?? "");
+        }
+      }
+
+      const list = document.createDocumentFragment();
+      for (const [id, name] of playerNames) {
+        const label = document.createElement("label");
+        label.className = "dkp-toggle";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.setAttribute("role", "switch");
+        input.value = id;
+        input.checked = penaltyRows.has(id);
+        const slider = document.createElement("span");
+        slider.className = "toggle-slider";
+        slider.setAttribute("aria-hidden", "true");
+        label.append(input, slider, name ? `${id} — ${name}` : id);
+        list.append(label);
+      }
+      deadsPlayers.replaceChildren(list);
+      if (!playerNames.size) deadsPlayers.textContent = "No player IDs found in the scans.";
+      syncPenaltyRows();
+      filterDeadsPlayers();
+    } catch (error) {
+      if (!isCurrent()) return;
+      deadsPlayers.textContent = `Could not read the scans. ${error.message}`;
+      syncPenaltyRows();
+    }
+  }
+
+  ignoreCityHallElement.addEventListener("change", resetResults);
+  enablePenalties.addEventListener("change", () => {
+    if (enablePenalties.checked && !penaltyRows.size) deadsPicker.open = true;
+    resetResults();
+  });
+  defaultPercent.addEventListener("input", () => {
+    for (const { percent } of penaltyRows.values()) percent.placeholder = defaultPercent.value;
+    if (enablePenalties.checked) resetResults();
+  });
+  penaltyList.addEventListener("input", () => {
+    if (enablePenalties.checked) resetResults();
+  });
+  deadsClear.addEventListener("click", () => {
+    for (const input of deadsPlayers.querySelectorAll("input:checked")) input.checked = false;
+    syncPenaltyRows();
+  });
+  deadsPicker.addEventListener("toggle", () => {
+    if (deadsPicker.open && !playerNames.size) loadDeadsPlayers();
+  });
+  deadsSearch.addEventListener("input", filterDeadsPlayers);
+  deadsPlayers.addEventListener("change", syncPenaltyRows);
+  deadsSelectAll.addEventListener("click", () => {
+    for (const input of deadsPlayers.querySelectorAll("label:not([hidden]) input")) {
+      input.checked = true;
+    }
+    syncPenaltyRows();
+  });
+  for (const fileInput of [file1Element, file2Element]) {
+    fileInput.addEventListener("change", () => {
+      resetResults();
+      playerNames.clear();
+      if (deadsPicker.open || penaltyRows.size) loadDeadsPlayers();
     });
   }
 
@@ -387,19 +607,13 @@
     return Number.isFinite(cityHallLevel) ? cityHallLevel : null;
   }
 
-  async function calculateDkp({ mode = "lilithdata" } = {}) {
+  async function calculateDkp(firstFile, secondFile, penalties) {
     setExportEnabled(false);
-    const firstFile = file1Element.files[0];
-    const secondFile = file2Element.files[0];
-    if (!firstFile || !secondFile) return showToast("Please select both files.");
-    if (!/\.xlsx$/i.test(firstFile.name) || !/\.xlsx$/i.test(secondFile.name)) {
-      return showToast("Please select .xlsx files only.");
-    }
     progressElement.value = 5;
 
     const [df1Raw, df2Raw] = await Promise.all([
-      readSpreadsheetFile(firstFile),
-      readSpreadsheetFile(secondFile),
+      readScan(firstFile),
+      readScan(secondFile),
     ]);
     progressElement.value = 20;
 
@@ -441,6 +655,7 @@
     progressElement.value = 55;
 
     const results = [];
+    let reducedCount = 0;
     const tier4Multiplier = multipliers.t4,
       tier5Multiplier = multipliers.t5,
       deadsMultiplier = multipliers.deads;
@@ -450,26 +665,13 @@
       const endRow = map2[id] || {};
       const name = (endRow.Name ?? startRow.Name ?? "Missing") + "";
       const powerValue = safeNumber(endRow.Power ?? startRow.Power ?? 0);
-      let tier4Gain = 0,
-        tier5Gain = 0,
-        deadsGain = 0,
-        killPointsGain = 0;
-      if (mode === "default") {
-        tier4Gain = safeNumber(endRow["T4 Kills"]) - safeNumber(startRow["T4 Kills"]);
-        tier5Gain = safeNumber(endRow["T5 Kills"]) - safeNumber(startRow["T5 Kills"]);
-        deadsGain = safeNumber(endRow.Deads) - safeNumber(startRow.Deads);
-        killPointsGain = safeNumber(endRow.Killpoints) - safeNumber(startRow.Killpoints);
-      } else {
-        tier4Gain = safeNumber(endRow["T4 Kills"]);
-        tier5Gain = safeNumber(endRow["T5 Kills"]);
-        deadsGain =
-          safeNumber(endRow["T1 Deaths"]) +
-          safeNumber(endRow["T2 Deaths"]) +
-          safeNumber(endRow["T3 Deaths"]) +
-          safeNumber(endRow["T4 Deaths"]) +
-          safeNumber(endRow["T5 Deaths"]);
-        killPointsGain = safeNumber(endRow.Killpoints);
-      }
+      const tier4Gain = safeNumber(endRow["T4 Kills"]) - safeNumber(startRow["T4 Kills"]);
+      const tier5Gain = safeNumber(endRow["T5 Kills"]) - safeNumber(startRow["T5 Kills"]);
+      const killPointsGain = safeNumber(endRow.Killpoints) - safeNumber(startRow.Killpoints);
+      const deadsDiff = safeNumber(endRow.Deads) - safeNumber(startRow.Deads);
+
+      // Score the same whole-number gain that appears in the grid and exports.
+      const deadsGain = adjustedDeadsGain(deadsDiff, penalties.get(id));
 
       const minDkp =
         minDkpMap[id] !== undefined
@@ -515,6 +717,8 @@
             row[key] = 0;
           }
         });
+      } else if (deadsGain < deadsDiff) {
+        reducedCount++;
       }
       results.push(row);
     }
@@ -526,14 +730,17 @@
     visibleResults.sort((firstVisibleResult, secondVisibleResult) => secondVisibleResult.DKP - firstVisibleResult.DKP);
 
     lastResults = visibleResults;
-    if (!visibleResults || visibleResults.length === 0) {
-      setExportEnabled(false);
-      return;
+    if (visibleResults.length) {
+      createResultsGrid(visibleResults);
+      setExportEnabled(true);
+    } else {
+      resetResults();
     }
-    createResultsGrid(visibleResults);
-    setExportEnabled(true);
     progressElement.value = 100;
     resultsInfo.textContent = `Calculated ${visibleResults.length} rows (skipped ${skippedCount} due to CH<25).`;
+    if (penalties.size) {
+      resultsInfo.textContent += ` Reduced deads gained for ${reducedCount} of ${penalties.size} selected IDs.`;
+    }
   }
 
   async function ensureMinDkpForIds(allIds, df1, df2, map1, map2) {
@@ -670,18 +877,29 @@
   vacationClearButton.addEventListener("click", clearVacationList);
 
   runButton.addEventListener("click", async () => {
+    const firstFile = file1Element.files[0];
+    const secondFile = file2Element.files[0];
+    if (!firstFile || !secondFile) return showToast("Please select both files.");
+    if (!/\.xlsx$/i.test(firstFile.name) || !/\.xlsx$/i.test(secondFile.name)) {
+      return showToast("Please select .xlsx files only.");
+    }
+    const penalties = readDeadsPenalties();
+    if (!penalties) return;
+
+    const controls = [runButton, deadsAdjustment, ignoreCityHallElement, file1Element, file2Element];
+    controls.forEach((element) => { element.disabled = true; });
     multipliers.t4 = parseFloat(t4Element.value) || 0;
     multipliers.t5 = parseFloat(t5Element.value) || 0;
     multipliers.deads = parseFloat(deadsElement.value) || 0;
-    const mode = document.querySelector('input[name="mode"]:checked').value;
     progressElement.value = 2;
     try {
-      await calculateDkp({ mode });
+      await calculateDkp(firstFile, secondFile, penalties);
       await saveMinDkpMap();
     } catch (error) {
       console.error(error);
       showToast("Error during calculation: " + (error.message || error));
     } finally {
+      controls.forEach((element) => { element.disabled = false; });
       progressElement.value = 100;
     }
   });

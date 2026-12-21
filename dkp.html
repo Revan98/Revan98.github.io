@@ -49,7 +49,7 @@
 
         <label class="theme-toggle">
           <i class="fa-solid fa-sun" style="font-size: 16px"></i>
-          <input type="checkbox" id="toggle-theme" />
+          <input type="checkbox" id="toggle-theme" role="switch" aria-label="Dark mode" />
           <span class="toggle-slider"></span>
           <i class="fa-solid fa-moon" style="font-size: 16px"></i>
         </label>
@@ -179,6 +179,7 @@
 
         <section class="card">
           <h2>Input Scans</h2>
+          <p>Use cumulative totals. Gains are calculated by subtracting the first scan from the latest.</p>
           <p>
             Header names supported: ID, Name, Power, Killpoints, Deads, T4
             Kills, T5 Kills, CH
@@ -198,22 +199,59 @@
           </div>
 
           <div class="put-in-row">
-            <label
-              >DKP Mode:
-              <label
-                ><input name="mode" value="lilithdata" type="radio" checked />
-                Lilith</label
-              >
-              <label
-                ><input name="mode" value="default" type="radio" />
-                Default</label
-              >
-              <label>
-                <input type="checkbox" id="ignore-ch" />
-                Ignore CH &lt; 25 filter
-              </label>
+            <label class="dkp-toggle">
+              <input id="ignore-ch" type="checkbox" role="switch" />
+              <span class="toggle-slider" aria-hidden="true"></span>
+              Ignore CH &lt; 25 filter
             </label>
           </div>
+
+          <fieldset id="deads-adjustment">
+            <legend>Deads penalties</legend>
+            <label class="dkp-toggle">
+              <input id="enable-deads-penalties" type="checkbox" role="switch" autocomplete="off" />
+              <span class="toggle-slider" aria-hidden="true"></span>
+              Reduce deads gained
+            </label>
+            <p>Set a default percentage, then adjust individual players below. Fixed deductions stop at zero.</p>
+            <div class="deads-controls">
+              <label for="deads-default-percent">Default reduction</label>
+              <input id="deads-default-percent" class="file" type="number" min="0" max="100"
+                step="any" value="50" required autocomplete="off" />
+              <span>%</span>
+              <span id="deads-count" role="status">0 selected</span>
+              <button id="deads-clear" type="button" class="secondary" disabled>Clear selection</button>
+            </div>
+
+            <details id="deads-picker">
+              <summary>Choose players from scans</summary>
+              <div class="deads-controls">
+                <input id="deads-search" type="search" class="file"
+                  placeholder="Search by ID or name" aria-label="Search by ID or name" />
+                <button id="deads-select-all" type="button" class="primary" disabled>Select all shown</button>
+              </div>
+              <div id="deads-players"></div>
+            </details>
+
+            <div id="deads-penalties" hidden>
+              <h3>Player penalties</h3>
+              <p>Leave a percentage blank to use the default.</p>
+              <div id="deads-penalty-rows"></div>
+            </div>
+            <template id="deads-penalty-template">
+              <div class="penalty-row">
+                <strong></strong>
+                <select class="file" autocomplete="off">
+                  <option value="percent">Percentage (%)</option>
+                  <option value="fixed">Fixed amount</option>
+                </select>
+                <input class="file penalty-percent" type="number" min="0" max="100"
+                  step="any" autocomplete="off" />
+                <input class="file penalty-fixed" type="number" min="0" step="1"
+                  placeholder="e.g. 621234" autocomplete="off" hidden />
+              </div>
+            </template>
+          </fieldset>
 
           <div class="put-in-row">
             <button id="run-dkp" class="primary">Calculate DKP</button>

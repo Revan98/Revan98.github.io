@@ -1,10 +1,19 @@
-let file1Data = [];
-let file2Data = [];
+let baseRows = [];
+let sourceRows = [];
 let mergedResults = null;
 let fileSelection = 0;
 
+const fileInput = document.getElementById("file1");
+const selectors = document.getElementById("columnSelectors");
+const idSelect = document.getElementById("idColumn");
+const sourceIdSelect = document.getElementById("sourceIdColumn");
+const mergeSelect = document.getElementById("mergeColumn");
+const mergeButton = document.getElementById("mergeBtn");
+const retryButton = document.getElementById("retrySource");
 const progressElement = document.getElementById("progress");
 const resultsInfo = document.getElementById("merge-results-info");
+const initialMessage = resultsInfo.textContent;
+
 function setExportEnabled(enabled) {
   ["export-xlsx", "export-csv", "export-json"].forEach((id) => {
     document.getElementById(id).disabled = !enabled;
@@ -74,66 +83,94 @@ async function readExcel(file) {
   });
 }
 
-async function handleFiles() {
-  const selection = ++fileSelection;
+function clearResults() {
   setExportEnabled(false);
   mergedResults = null;
-  file1Data = [];
-  file2Data = [];
-  resultsInfo.textContent = "";
+  progressElement.value = 0;
   const grid = document.getElementById("myGrid");
   destroySiteTable(grid);
   grid.style.display = "none";
-  document.getElementById("mergeBtn").disabled = true;
-  progressElement.value = 0;
-  const file1 = document.getElementById("file1").files[0];
-  const file2 = document.getElementById("file2").files[0];
-  const selectors = document.getElementById("columnSelectors");
-  selectors.style.display = "none";
-
-  if (!file1 || !file2) return;
-  if (!/\.xlsx$/i.test(file1.name) || !/\.xlsx$/i.test(file2.name)) {
-    showToast("Please select .xlsx files only.");
-    return;
-  }
-
-  try {
-    const first = await readExcel(file1);
-    if (selection !== fileSelection) return;
-    const second = await readExcel(file2);
-    if (selection !== fileSelection) return;
-    file1Data = first;
-    file2Data = second;
-  } catch (event) {
-    if (selection !== fileSelection) return;
-    console.error(event);
-    showToast("Could not read the file: " + (event.message || event), "error");
-    return;
-  }
-
-  if (!file1Data.length || !file2Data.length) return showToast("One of the files is empty.");
-
-  const idSelect = document.getElementById("idColumn");
-  const sourceIdSelect = document.getElementById("sourceIdColumn");
-  const mergeSelect = document.getElementById("mergeColumn");
-  const file1Columns = Object.keys(file1Data[0]);
-  const file2Columns = Object.keys(file2Data[0]);
-
-  fillSelect(idSelect, file1Columns);
-  fillSelect(sourceIdSelect, file2Columns);
-  fillSelect(mergeSelect, file2Columns);
-
-  selectors.style.display = "block";
-  document.getElementById("mergeBtn").disabled = false;
 }
 
-async function doMerge() {
-  const mergeButton = document.getElementById("mergeBtn");
+async function handleFile() {
+  const selection = ++fileSelection;
+  clearResults();
+  baseRows = [];
+  sourceRows = [];
+  mergeButton.disabled = true;
+  selectors.hidden = true;
+  retryButton.hidden = true;
+  resultsInfo.textContent = initialMessage;
+
+  const file = fileInput.files[0];
+  if (!file) return;
+  if (!/\.xlsx$/i.test(file.name)) {
+    resultsInfo.textContent = "Please select an .xlsx file.";
+    return;
+  }
+
+  resultsInfo.textContent = "Reading the Excel file…";
+  try {
+    const rows = await readExcel(file);
+    if (selection !== fileSelection) return;
+    if (!rows.length) {
+      resultsInfo.textContent = "The first worksheet has no data rows.";
+      return;
+    }
+    baseRows = rows;
+  } catch (error) {
+    if (selection !== fileSelection) return;
+    resultsInfo.textContent = `Could not read the Excel file. ${error.message}`;
+    return;
+  }
+
+  fillSelect(idSelect, Object.keys(baseRows[0]));
+  if (Object.hasOwn(baseRows[0], "ID")) idSelect.value = "ID";
+  await loadSource();
+}
+
+async function loadSource() {
+  const selection = fileSelection;
+  retryButton.hidden = true;
+  resultsInfo.textContent = "Loading ch_levels from Supabase…";
+
+  try {
+    // Keep page boundaries stable by ordering on the table's primary key.
+    const rows = await supabaseSelectAll("ch_levels", "select=*&order=ID.asc");
+    if (selection !== fileSelection) return;
+    if (!rows.length) {
+      resultsInfo.textContent = "No rows are visible in ch_levels. Check the table data and read permissions.";
+      retryButton.hidden = false;
+      return;
+    }
+    sourceRows = rows;
+  } catch (error) {
+    if (selection !== fileSelection) return;
+    resultsInfo.textContent = `Could not load ch_levels. ${error.message}`;
+    retryButton.hidden = false;
+    return;
+  }
+
+  const columns = Object.keys(sourceRows[0]);
+  fillSelect(sourceIdSelect, columns);
+  fillSelect(mergeSelect, columns);
+  if (columns.includes("ID")) sourceIdSelect.value = "ID";
+  if (columns.includes("CH")) mergeSelect.value = "CH";
+  selectors.hidden = false;
+  mergeButton.disabled = false;
+  showRowCounts();
+}
+
+function showRowCounts() {
+  resultsInfo.textContent = `Loaded ${baseRows.length} rows from Excel and ${sourceRows.length} from ch_levels.`;
+}
+
+function doMerge() {
   mergeButton.disabled = true;
   try {
-    const idColumn = document.getElementById("idColumn").value;
-    const sourceIdColumn = document.getElementById("sourceIdColumn").value;
-    const mergeColumn = document.getElementById("mergeColumn").value;
+    const idColumn = idSelect.value;
+    const sourceIdColumn = sourceIdSelect.value;
+    const mergeColumn = mergeSelect.value;
 
     if (!idColumn || !sourceIdColumn || !mergeColumn)
       return showToast("Please select columns first.");
@@ -142,7 +179,7 @@ async function doMerge() {
 
     const keyOf = (value) => (value == null ? "" : String(value).trim());
     const map = new Map();
-    for (const row of file2Data) {
+    for (const row of sourceRows) {
       const id = keyOf(row[sourceIdColumn]);
       if (!id) continue;
       map.set(id, row[mergeColumn]);
@@ -150,36 +187,35 @@ async function doMerge() {
 
     progressElement.value = 40;
 
-    mergedResults = file1Data.map((row, index) => {
-      if (index % 100 === 0) {
-        progressElement.value = 40 + (index / file1Data.length) * 40;
+    let matched = 0;
+    mergedResults = baseRows.map((row) => {
+      const id = keyOf(row[idColumn]);
+      if (map.has(id)) {
+        matched++;
+        return { ...row, [mergeColumn]: map.get(id) };
       }
-      const newValue = map.get(keyOf(row[idColumn]));
-      if (newValue !== undefined) {
-        return { ...row, [mergeColumn]: newValue };
-      }
-      return row;
+      // Include the column even when the first row is unmatched so CSV keeps it.
+      return Object.hasOwn(row, mergeColumn) ? row : { ...row, [mergeColumn]: null };
     });
 
     progressElement.value = 80;
-    if (!mergedResults || mergedResults.length === 0) {
-      setExportEnabled(false);
-      return;
-    }
-
     renderResultsTable(mergedResults);
 
     progressElement.value = 100;
-    resultsInfo.textContent = `Merged ${mergedResults.length} rows using File 1 ID "${idColumn}", File 2 ID "${sourceIdColumn}", and column "${mergeColumn}" from File 2.`;
+    resultsInfo.textContent = `Matched ${matched} of ${baseRows.length} Excel rows using "${idColumn}" and ch_levels.${sourceIdColumn}. Merged "${mergeColumn}".`;
     setExportEnabled(true);
   } finally {
     mergeButton.disabled = false;
   }
 }
 
-document.getElementById("file1").addEventListener("change", handleFiles);
-document.getElementById("file2").addEventListener("change", handleFiles);
-document.getElementById("mergeBtn").addEventListener("click", doMerge);
+fileInput.addEventListener("change", handleFile);
+retryButton.addEventListener("click", loadSource);
+selectors.addEventListener("change", () => {
+  clearResults();
+  showRowCounts();
+});
+mergeButton.addEventListener("click", doMerge);
 document
   .getElementById("export-xlsx")
   .addEventListener("click", () => exportToXlsx(mergedResults, "merge"));
