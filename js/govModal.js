@@ -242,7 +242,8 @@ function renderFarmKvKBoxes(rows) {
     return `<div class="gov-modal-empty">No KvK data found for farm accounts.</div>`;
 
   const kvkBlocks = renderFarmKvKGroups(rows)
-    .map((group) => renderCollapsibleSection(group.kvk, group.html, false))
+    .map((group) => renderCollapsibleSection(group.kvk,
+      `<div data-farm-kvk="${escapeHtml(group.kvk)}">${group.html}</div>`, false))
     .join("");
 
   return renderCollapsibleSection(
@@ -250,6 +251,36 @@ function renderFarmKvKBoxes(rows) {
     kvkBlocks,
     false,
   );
+}
+
+function scoreGovernorHistory(governorId) {
+  const farmPoints = new Map();
+  const scored = (row) => dashboardSettings.configured(row.kvkNumber);
+  const farmKvK = loadFarmKvKStats(governorId).filter(scored).map((farm) => {
+    const dkp = dashboardPoints(farm, dashboardSettings.get(farm.kvkNumber));
+    farmPoints.set(farm.kvkNumber, (farmPoints.get(farm.kvkNumber) ?? 0) + dkp);
+    return { ...farm, ...dashboardScores(farm, dkp) };
+  });
+  farmKvK.sort((a, b) => a.kvkNumber - b.kvkNumber || b.dkp - a.dkp);
+
+  const history = loadGovernorHistory(governorId).filter(scored).map((row) => {
+    const points = dashboardPoints(row, dashboardSettings.get(row.kvkNumber));
+    const extra = row.hasFarmRollup ? farmPoints.get(row.kvkNumber) : 0;
+    return { ...row, ...dashboardScores(row, points, extra) };
+  });
+  return { history, farmKvK };
+}
+
+// Keep the chart, selected tab and expanded sections intact during a settings refresh.
+function refreshGovernorScores() {
+  const historyView = document.getElementById("gov-history-scores");
+  if (!historyView || !activePlayerBundle) return;
+  const { history, farmKvK } = scoreGovernorHistory(activePlayerBundle.id);
+  historyView.innerHTML = renderKvkGainBoxes(history);
+  const groups = new Map(renderFarmKvKGroups(farmKvK).map((group) => [group.kvk, group.html]));
+  document.querySelectorAll("[data-farm-kvk]").forEach((view) => {
+    view.innerHTML = groups.get(view.dataset.farmKvk) ?? "";
+  });
 }
 
 let governorModalToken = 0;
@@ -296,13 +327,19 @@ async function openGovernorModal(governorId, governorName) {
       }
     };
     try {
-      const [bundle] = await Promise.all([loadPlayerBundle(governorId, kvkContext.kd), loadEquipmentReferenceData()]);
+      const [bundle] = await Promise.all([
+        supabaseRpc("dashboard_governor_inputs", {
+          p_kd: kvkContext.kd,
+          p_gov: Number(governorId),
+          p_first_sums: FIRST_KVK_WITH_SUMS,
+        }),
+        loadEquipmentReferenceData(),
+      ]);
       if (token !== governorModalToken) return;
       activePlayerBundle = { id: governorId, bundle };
-      const history = loadGovernorHistory(governorId);
+      const { history, farmKvK } = scoreGovernorHistory(governorId);
       const farmOwner = loadFarmOwner(governorId);
       const farms = loadGovernorFarms(governorId);
-      const farmKvK = loadFarmKvKStats(governorId);
       const profile = loadPlayerProfile(governorId);
       const chartSection = `
 	    <div class="modal-chart-section">
@@ -330,7 +367,7 @@ async function openGovernorModal(governorId, governorName) {
         safeRender("history", () =>
           renderCollapsibleSection(
             "Governor History",
-            renderKvkGainBoxes(history),
+            `<div id="gov-history-scores">${renderKvkGainBoxes(history)}</div>`,
             false,
           ),
         ) +

@@ -85,24 +85,32 @@
           <div class="import-panel active" id="panel-kvk">
             <h2>KvK Import</h2>
             <p>
-              Imports every sheet of the Excel file as a snapshot (sheet names are dates, e.g.
-              <code>08_02_2026</code>) into <code>kvks</code>, <code>snapshots</code>,
-              <code>governors</code> and <code>stats</code>. Importing the same KvK again
-              replaces its rows.
+              Choose a Lilith stats export, a workbook with dated sheets such as <code>08_02_2026</code>,
+              or a single dashboard export for kingdom 2247.
+              Keep the original Lilith filename to fill in the kingdom and report end date.
+              Lilith imports count only T4 and T5 deaths toward Deads gained.
             </p>
             <div class="put-in-row">
-              <label>Kingdom: <input id="kvk-kingdom" class="file" type="text" placeholder="2552" /></label>
-              <label>KvK number: <input id="kvk-number" class="file" type="number" min="1" placeholder="1" /></label>
+              <label>Kingdom: <input id="kvk-kingdom" class="file" type="text" placeholder="2247" /></label>
+              <label>KvK number: <input id="kvk-number" class="file" type="number" min="1" max="9999" placeholder="1" /></label>
               <label>Name: <input id="kvk-name" class="file" type="text" placeholder="KvK" /></label>
             </div>
+            <p id="kvk-minimums" hidden>
+              Include Power for each governor’s first appearance. You can omit it on later snapshots.
+              After importing a new KvK, open its dashboard and save DKP settings to start scoring.
+            </p>
             <div class="put-in-row">
-              <label>Excel file: <input id="kvk-file" class="file" type="file" accept=".xlsx,.xls" /></label>
+              <label>File: <input id="kvk-file" class="file" type="file" accept=".xlsx,.xls,.csv" /></label>
+              <label id="kvk-date-label" hidden>Snapshot date
+                <input id="kvk-date" class="file" type="date" />
+              </label>
             </div>
             <div class="put-in-row">
               <button id="kvk-import-btn" class="primary" disabled>Import KvK</button>
               <progress id="kvk-progress" max="100" value="0"></progress>
             </div>
-            <div id="kvk-status" class="muted">Choose a KvK Excel file.</div>
+            <div id="kvk-status" class="muted">Choose a KvK file.</div>
+            <a id="kvk-dashboard-link" hidden>Open dashboard</a>
           </div>
 
           <div class="import-panel" id="panel-scan">

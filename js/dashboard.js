@@ -69,8 +69,14 @@ function renderGovernor(row, asCard = false) {
 
 const TOOLTIP_FARMS = "with farms\nwithout farms";
 let hasSums = true;
+let scoringEnabled = false;
+const PENDING_SCORES = {
+  minDkp: 0, dkp: 0, dkpPercent: 0,
+  sumMinDkp: 0, sumDkp: 0, sumDkpPercent: 0,
+};
 let gridApi = null;
 let allRows = [];
+let dashboardInputs = [];
 
 function sumMetricColumn({ headerName, field, sumField, format, colId: columnId, sort }) {
   return {
@@ -118,7 +124,6 @@ const COLUMNS = [
     colId: "killPointsDiff",
     headerName: "Killpoints",
     valueGetter: (params) => toNumberOrZero(params.data.killPointsDiff),
-    tooltipValueGetter: (params) => `Current KP: ${formatNumber(params.data.killPoints)}`,
     cellRenderer: (params) => {
       const row = params.data;
       const cssClass = toNumberOrZero(row.killPointsDiff) >= 0 ? "diff-positive" : "diff-negative";
@@ -130,8 +135,6 @@ const COLUMNS = [
     headerName: "T4 / T5",
     cellClass: "metric-stack-cell",
     valueGetter: (params) => toNumberOrZero(params.data.t4Diff) + toNumberOrZero(params.data.t5Diff),
-    tooltipValueGetter: (params) =>
-      `Current T4: ${formatNumber(params.data.t4)}\nCurrent T5: ${formatNumber(params.data.t5)}`,
     cellRenderer: (params) => renderTroopDiffStack(params.data.t4Diff, params.data.t5Diff),
   },
   {
@@ -139,8 +142,6 @@ const COLUMNS = [
     headerName: "Deads / Power",
     cellClass: "metric-stack-cell",
     valueGetter: (params) => toNumberOrZero(params.data.deadsDiff),
-    tooltipValueGetter: (params) =>
-      `Current Deads: ${formatNumber(params.data.deads)}\nCurrent Power: ${formatNumber(params.data.power)}`,
     cellRenderer: (params) =>
       renderDeadsPowerDiffStack(params.data.deadsDiff, params.data.powerDiff),
   },
@@ -179,7 +180,6 @@ const COLUMNS = [
 const EXPORT_COLUMNS = [
   ["ID", "id"],
   ["Name", "name"],
-  ["Power", "power"],
   ["KP gained", "killPointsDiff"],
   ["T4 gained", "t4Diff"],
   ["T5 gained", "t5Diff"],
@@ -192,17 +192,14 @@ const EXPORT_COLUMNS = [
   ["Sum DKP%", "sumDkpPercent", true],
   ["Vacation", "vacation"],
   ["Status", "status"],
-  ["T4 Kills", "t4"],
-  ["T5 Kills", "t5"],
-  ["Killpoints", "killPoints"],
-  ["Deads", "deads"],
   ["Power diff", "powerDiff"],
   ["Acclaim", "acclaim"],
 ].map(([title, data, isPercent]) => ({ title, data, isPercent: !!isPercent }));
 
 const SUM_FIELDS = new Set(["sumMinDkp", "sumDkp", "sumDkpPercent"]);
 const exportColumns = () =>
-  EXPORT_COLUMNS.filter((exportColumn) => hasSums || !SUM_FIELDS.has(exportColumn.data));
+  EXPORT_COLUMNS.filter(({ data }) =>
+    (scoringEnabled || !Object.hasOwn(PENDING_SCORES, data)) && (hasSums || !SUM_FIELDS.has(data)));
 const exportFilename = () => getExportFileName().replace(/\.csv$/, "");
 
 function getRowsInGridOrder() {
@@ -241,12 +238,26 @@ function saveBlob(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-function exportCsv() {
+async function exportDashboard(button, writeFile) {
+  const label = button.innerHTML;
+  button.disabled = true;
+  button.textContent = "Exporting…";
+  try {
+    await writeFile(getRowsInGridOrder());
+  } catch (error) {
+    showToast(error.message || "Could not export the dashboard.", "error");
+  } finally {
+    button.innerHTML = label;
+    button.disabled = false;
+  }
+}
+
+function exportCsv(rows) {
   const columns = exportColumns();
   const quote = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
   const lines = [
     columns.map((column) => quote(column.title)).join(";"),
-    ...getRowsInGridOrder().map((row) =>
+    ...rows.map((row) =>
       columns
         .map((column) =>
           quote(
@@ -264,16 +275,12 @@ function exportCsv() {
   );
 }
 
-async function exportExcel() {
-  try {
-    await loadVendor("xlsx");
-  } catch (event) {
-    return showToast(event.message, "error");
-  }
+async function exportExcel(rows) {
+  await loadVendor("xlsx");
   const columns = exportColumns();
   const rowsAsArrays = [
     columns.map((column) => column.title),
-    ...getRowsInGridOrder().map((row) => columns.map((column) => row[column.data] ?? null)),
+    ...rows.map((row) => columns.map((column) => row[column.data] ?? null)),
   ];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rowsAsArrays), "DKP");
@@ -311,27 +318,29 @@ function buildToolbar() {
   const buttons = document.createElement("div");
   buttons.className = "grid-toolbar-buttons";
 
-  const cardButton = makeToolbarButton(CARD_BUTTON_TEXT, () => {
+  const cardButton = makeToolbarButton(cardMode ? TABLE_BUTTON_TEXT : CARD_BUTTON_TEXT, () => {
     setCardMode(!cardMode);
     cardButton.innerHTML = cardMode ? TABLE_BUTTON_TEXT : CARD_BUTTON_TEXT;
   });
   const csvButton = makeToolbarButton(
     '<i class="fa-solid fa-download" style="font-size: 14px"></i> Export CSV',
-    exportCsv,
+    (event) => exportDashboard(event.currentTarget, exportCsv),
   );
   const xlsxButton = makeToolbarButton(
     '<i class="fa-solid fa-file-excel" style="font-size: 14px"></i> Export Excel',
-    exportExcel,
+    (event) => exportDashboard(event.currentTarget, exportExcel),
   );
   const copyHtml =
     '<i class="fa-regular fa-copy" style="font-size: 14px"></i> Copy Top 18';
   const copyButton = makeToolbarButton(copyHtml, () => copyTop18(copyButton, copyHtml));
+  copyButton.id = "copy-top-18";
   buttons.append(cardButton, csvButton, xlsxButton, copyButton, buildCardSortControls());
 
   const searchWrap = document.createElement("div");
   searchWrap.className = "grid-search";
   const input = document.createElement("input");
   input.type = "search";
+  input.value = gridApi.getGridOption("quickFilterText") || "";
   input.placeholder = "Search...";
   input.setAttribute("aria-label", "Search governors");
   input.addEventListener("input", () =>
@@ -621,19 +630,45 @@ function renderTotals(rows = []) {
   }
 }
 
+async function recalculateDashboard() {
+  const enabled = dashboardSettings.configured();
+  const starting = enabled && !scoringEnabled && gridApi !== null;
+  // The initial settings save and the first minimums commit together in Supabase.
+  if (starting) {
+    dashboardInputs = await loadDashboardInputs();
+    renderTotals(dashboardInputs);
+  }
+  scoringEnabled = enabled;
+  const modifiers = dashboardSettings.get();
+  // Placeholders are display-only. Keep the imported inputs intact for first setup.
+  allRows = enabled
+    ? scoreDashboardRows(dashboardInputs, modifiers)
+    : dashboardInputs.map((row) => ({ ...row, ...PENDING_SCORES }));
+  if (gridApi) gridApi.setGridOption("rowData", allRows);
+  else initTable(allRows);
+
+  document.getElementById("top-players").hidden = !enabled;
+  document.getElementById("copy-top-18").hidden = !enabled;
+  document.querySelector(".info-box").hidden = !enabled;
+  document.getElementById("scoring-pending").hidden = enabled;
+  if (!enabled) return;
+  const dkpKey = hasSums ? "sumDkp" : "dkp";
+  const top3 = [...allRows].sort((a, b) => b[dkpKey] - a[dkpKey]).slice(0, 3);
+  renderTopPlayers(top3, dkpKey);
+  document.querySelector(".info-box-formula").textContent =
+    `(T4×${modifiers.t4}) + (T5×${modifiers.t5}) + (Deads×${modifiers.deads})`;
+}
+
 async function initDashboard() {
   const spinner = document.getElementById("loading-spinner");
   try {
     await loadKvkContext();
     initTimeline();
-    const rows = await loadDashboardRows();
-
-    initTable(rows);
-
-    const dkpKey = hasSums ? "sumDkp" : "dkp";
-    const top3 = [...rows].sort((firstRow, secondRow) => toNumberOrZero(secondRow[dkpKey]) - toNumberOrZero(firstRow[dkpKey])).slice(0, 3);
-    renderTopPlayers(top3, dkpKey);
-    renderTotals(rows);
+    await dashboardSettings.load();
+    dashboardInputs = await loadDashboardInputs();
+    await recalculateDashboard();
+    renderTotals(dashboardInputs);
+    dashboardSettings.start(recalculateDashboard);
 
     requestAnimationFrame(() =>
       document.getElementById("gridWrapper").classList.add("visible"),

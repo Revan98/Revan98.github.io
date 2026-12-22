@@ -32,6 +32,16 @@
 .import-panel.active {
   display: block;
 }
+#kvk-minimums {
+  max-width: 540px;
+  margin: 18px auto;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: left;
+}
+#kvk-status {
+  overflow-wrap: anywhere;
+}
 .kvk-status-ok {
   color: #4caf50;
 }

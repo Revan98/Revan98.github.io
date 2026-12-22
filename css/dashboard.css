@@ -1,3 +1,108 @@
+#dashboard-settings-button,
+#settings-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--text-color);
+  font-size: 19px;
+  cursor: pointer;
+}
+#dashboard-settings-button {
+  margin-left: auto;
+}
+#dashboard-settings-button + .theme-toggle {
+  margin-left: 12px;
+}
+#dashboard-settings-button:hover,
+#settings-close:hover {
+  background: var(--row-hover-bg);
+}
+#dashboard-settings {
+  width: min(420px, calc(100% - 32px));
+  margin: auto;
+  padding: 20px;
+  background: var(--table-bg);
+  color: var(--text-color);
+  border: 1px solid var(--table-border);
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.22);
+  font-size: 0.925rem;
+  line-height: 1.45;
+}
+#dashboard-settings::backdrop {
+  background: rgb(0 0 0 / 0.52);
+}
+#dashboard-settings:has(#settings-modifiers:not([hidden])) {
+  width: min(530px, calc(100% - 24px));
+  max-height: 92dvh;
+  overflow: auto;
+}
+#settings-modifiers h3 {
+  font-size: 1rem;
+}
+#settings-ranges {
+  border-top: 1px solid var(--table-border);
+  padding-top: 14px;
+}
+#top-players[hidden], .info-box[hidden], #dkpToolbar button[hidden] {
+  display: none;
+}
+#scoring-pending {
+  margin: 14px auto;
+  padding: 12px 16px;
+  max-width: 700px;
+  border-radius: 10px;
+  background: var(--table-bg);
+  border: 1px solid var(--table-border);
+  text-align: center;
+}
+.settings-heading,
+#settings-account:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-heading h2 {
+  font-size: 1.2rem;
+}
+#settings-account {
+  margin-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--table-border);
+  overflow-wrap: anywhere;
+}
+#settings-sign-out {
+  flex-shrink: 0;
+}
+#dashboard-settings form:not([hidden]) {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+#dashboard-settings .file {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+}
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+#settings-status:not(:empty) {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+#settings-status.error {
+  color: var(--diff-negative-text);
+}
+
 .container-dash {
   width: 100%;
   max-width: 1400px;
@@ -221,7 +326,7 @@
   font-size: 14px;
   font-weight: 500;
   color: var(--text-color);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .info-box-tip {
   margin: 8px 0 0;
@@ -719,7 +824,7 @@
   min-width: 155px;
   max-width: 220px;
 }
-.collapsible-content > .kvk-gains-grid {
+.collapsible-content .kvk-gains-grid {
   margin-bottom: 0;
 }
 .collapsible-content .collapsible-section {
