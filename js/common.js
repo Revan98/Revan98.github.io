@@ -3,10 +3,6 @@ function normalizeNumericId(value) {
   return /^\d+$/.test(id) ? id : null;
 }
 
-function getKvkNumberFromURL() {
-  return normalizeNumericId(new URLSearchParams(location.search).get("kvk"));
-}
-
 const toNumberOrZero = (value) => Number(value) || 0;
 const CSV_FORMULA_START = /^[=+\-@\t\r]/;
 const CSV_NUMERIC_LIKE = /^[-+]?\d+([.,]\d+)?([eE][-+]?\d+)?%?$/;

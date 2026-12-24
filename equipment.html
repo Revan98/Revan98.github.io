@@ -39,7 +39,19 @@
     </header>
 
     <main class="page-main">
-      <div class="eq-container">
+      <section class="eq-setup-card admin-panel" id="adminPanel">
+        <h1>Equipment editor</h1>
+        <p>Sign in with a test project admin account to edit governors and farm links.</p>
+        <form id="adminLogin">
+          <label>Email<input class="eq-input" type="email" name="email" autocomplete="username" required /></label>
+          <label>Password<input class="eq-input" type="password" name="password" autocomplete="current-password" required /></label>
+          <button type="submit" class="eq-save-btn primary">Sign in</button>
+        </form>
+        <p id="adminMessage" role="status" aria-live="polite"></p>
+        <a href="playercard.html">View player cards</a>
+      </section>
+      <div class="eq-container" id="adminEditor" hidden>
+        <div class="eq-file-row"><span id="adminEmail"></span><button type="button" class="eq-import-btn secondary" id="adminSignOut">Sign out</button></div>
         <section class="eq-setup-card">
           <div class="eq-setup-grid">
             <div class="eq-field-group">
@@ -48,7 +60,7 @@
                 Database
               </label>
               <div class="eq-file-row">
-                <span class="eq-file-name">Supabase (live)</span>
+                <span class="eq-file-name">Restructure test</span>
                 <span class="eq-db-status" id="dbStatus"></span>
               </div>
             </div>
@@ -244,7 +256,7 @@
                 <div>
                   <h2>Farm Accounts</h2>
                   <p>
-                    Add, edit, and remove rows in <code>farm_accounts</code>
+                    Ownership applies to the selected KvK. Names, CH and reference totals are shared across KvKs.
                     directly — no spreadsheet needed.
                   </p>
                 </div>
@@ -258,6 +270,7 @@
                 </button>
               </div>
               <div class="eq-farms-toolbar">
+                <label>KvK <select class="eq-input eq-select" id="farmSeason"></select></label>
                 <input
                   type="text"
                   id="farmSearchInput"

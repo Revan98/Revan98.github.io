@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Select KvK</title>
+    <title>Select kingdom</title>
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.css"
@@ -24,7 +24,7 @@
         </button>
 
         <div class="nav-links" id="nav-links">
-          <a href="index.html" class="active">Select KvK</a>
+          <a href="./index.html" class="active" data-select>Kingdoms</a>
           <a href="playercard.html">Player Card</a>
         </div>
 
@@ -38,12 +38,14 @@
     </header>
 
     <main class="page-main">
-      <div class="container">
-        <div id="kvk-heading" class="kvk-select-heading"></div>
-        <div id="kvk-list"></div>
-        <div id="kvk-empty" class="muted" style="display: none">
-          No KvKs found for this kingdom yet.
+      <div class="selection">
+        <div class="kvk-select-heading">
+          <a id="all-kingdoms" href="index.html" data-select hidden><span aria-hidden="true">←</span> All kingdoms</a>
+          <h1 id="kvk-heading" tabindex="-1">Select a kingdom</h1>
+          <p id="kvk-subheading" class="muted" hidden>Select a KvK</p>
         </div>
+        <p id="kvk-empty" role="status" class="muted"></p>
+        <div id="kvk-list" class="container" aria-labelledby="kvk-heading"></div>
       </div>
     </main>
 
@@ -60,5 +62,7 @@
     <script src="js/supabase.js"></script>
     <script src="js/queries.js"></script>
     <script src="js/selectkvk.js"></script>
+    <script src="js/index.js"></script>
   </body>
 </html>
+

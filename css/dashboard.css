@@ -14,7 +14,7 @@
 #dashboard-settings-button {
   margin-left: auto;
 }
-#dashboard-settings-button + .theme-toggle {
+#dashboard-settings-button:not([hidden]) + .theme-toggle {
   margin-left: 12px;
 }
 #dashboard-settings-button:hover,
@@ -36,7 +36,7 @@
 #dashboard-settings::backdrop {
   background: rgb(0 0 0 / 0.52);
 }
-#dashboard-settings:has(#settings-modifiers:not([hidden])) {
+#dashboard-settings:has(#settings-modifiers:not([hidden]), #settings-vacations:not([hidden])) {
   width: min(530px, calc(100% - 24px));
   max-height: 92dvh;
   overflow: auto;
@@ -48,6 +48,7 @@
   border-top: 1px solid var(--table-border);
   padding-top: 14px;
 }
+#dashboard-settings-button[hidden], .stats-row[hidden],
 #top-players[hidden], .info-box[hidden], #dkpToolbar button[hidden] {
   display: none;
 }
@@ -103,6 +104,96 @@
   color: var(--diff-negative-text);
 }
 
+#settings-pages:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 14px;
+  padding: 4px;
+  background: var(--row-hover-bg);
+  border-radius: 10px;
+}
+#settings-pages button, #vac-selected, #vac-clear {
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  padding: 8px 10px;
+  color: var(--text-color);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 600;
+}
+#settings-pages button[aria-pressed=true], #vac-selected[aria-pressed=true] {
+  background: var(--button-primary-bg);
+  color: white;
+}
+#settings-vacations button:disabled { opacity: .6; cursor: default; }
+.vac-help { font-size: .86rem; opacity: .85; }
+.vac-entry, .vac-tools, .vac-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#settings-vacations .file { box-sizing: border-box; margin: 0; }
+.vac-entry { margin-top: 6px; }
+#settings-vacations > div { min-width: 0; }
+#settings-vacations { grid-template-columns: minmax(0, 1fr); }
+#vac-ids { font-family: inherit; resize: vertical; min-height: 52px; }
+.vac-entry button, #vac-selected { flex: none; white-space: nowrap; }
+#vac-selected { border: 1px solid var(--table-border); }
+.vac-summary { font-size: .84rem; margin-block: 4px; }
+#vac-clear { color: var(--diff-negative-text); }
+#vac-players {
+  max-height: min(31dvh, 310px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--table-border);
+  border-radius: 9px;
+}
+#vac-players > p { padding: 16px; text-align: center; }
+.vac-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vac-row + .vac-row { border-top: 1px solid var(--table-border); }
+.vac-row:hover, .vac-row[aria-checked=true] { background: var(--row-hover-bg); }
+.vac-row:focus-visible { outline: 2px solid var(--button-primary-bg); outline-offset: -2px; }
+.vac-row span { overflow-wrap: anywhere; }
+.vac-row small { display: block; opacity: .75; font-size: .78rem; }
+.vac-row::after {
+  content: "";
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 10px, #fff 7px, transparent 8px), #757b85;
+}
+.vac-row[aria-checked=true]::after {
+  background: radial-gradient(circle at 26px, #fff 7px, transparent 8px), var(--button-primary-bg);
+}
+@media (max-width: 420px) {
+  .vac-entry, .vac-tools { flex-wrap: wrap; }
+  .vac-entry button, #vac-selected { width: 100%; }
+  #dashboard-settings { padding: 14px; }
+}
+
+#dashboard-title, #dashboard-recovery {
+  text-align: center;
+  font-size: 1.15rem;
+  margin-bottom: 14px;
+}
+#dashboard-recovery a { color: var(--chart-line); }
 .container-dash {
   width: 100%;
   max-width: 1400px;
@@ -1104,3 +1195,4 @@
   transform: translateX(30%);
   text-align: right;
 }
+

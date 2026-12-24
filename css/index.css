@@ -41,7 +41,7 @@ a.kvk-box {
 }
 .kvk-select-heading {
   text-align: center;
-  margin-bottom: -10px;
+  margin-bottom: 26px;
 }
 .kvk-select-heading h1 {
   font-size: 1.6rem;
@@ -104,4 +104,34 @@ a.kvk-box {
   background: var(--button-primary-bg);
   padding: 3px 8px;
   border-radius: 20px;
+}
+.selection {
+  padding: 0 16px;
+  text-align: center;
+}
+#kvk-heading:focus { outline: none; }
+#kvk-subheading { margin-top: 4px; }
+#all-kingdoms {
+  text-decoration: none;
+  color: var(--chart-line);
+  font-size: .9rem;
+  font-weight: 600;
+}
+#all-kingdoms:hover { text-decoration: underline; }
+#all-kingdoms:not([hidden]) { display: inline-block; margin-bottom: 10px; }
+#kvk-empty:not(:empty) { margin-bottom: 20px; }
+.kingdom-list { flex-direction: row; }
+.kingdom-list .kingdom-box {
+  min-height: 184px;
+  justify-content: center;
+  gap: 12px;
+}
+.latest-season { font-size: 1rem; font-weight: 500; }
+.kvk-badge { flex: none; }
+@media (max-width: 600px) {
+  .container { gap: 18px; }
+  .kingdom-box { padding: 26px 16px; font-size: 1.2rem; }
+  .kingdom-list .kingdom-box { min-height: 148px; }
+  .kvk-title { flex-wrap: wrap; }
+  .kvk-stats { grid-template-columns: repeat(2, 1fr); }
 }

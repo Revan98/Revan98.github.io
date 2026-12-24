@@ -63,6 +63,9 @@
   font-weight: 600;
   opacity: 0.55;
 }
+.kvk-gain-stats.cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
 .kvk-gain-stats.cols-4 {
   grid-template-columns: repeat(4, 1fr);
 }

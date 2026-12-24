@@ -3,7 +3,7 @@ function loadEditorInitialData() {
 }
 
 function addEditorSlot(kind) {
-  return supabaseRpc("editor_add_slot", { p_kind: kind });
+  return supabaseRpc("editor_add_slot", { p_kind: kind }, { auth: true });
 }
 
 function loadEditorGovernor(governorId) {
@@ -18,18 +18,19 @@ function saveEditorGovernor({ govId: governorId, name, equipment, armaments, ski
     p_armaments: armaments,
     p_skins: skins,
     p_vip: vipLevel,
-  });
+  }, { auth: true });
 }
 
 function listEditorFarms() {
   return supabaseSelectAll(
-    "farm_accounts",
-    "select=id,name,player_id,power,killpoints,deads,ch,acc_type,main_id&order=name.asc,id.asc",
+    "farm_link_periods",
+    "select=id,name,player_id,power,killpoints,deads,ch,acc_type,main_id,inferred&order=name.asc,id.asc&kvk_id=eq." + editorSeason(),
   );
 }
 
 function saveEditorFarm({ id = null, name, player, power, killpoints, deads, ch: cityHallLevel, accType: accountType, main }) {
   return supabaseRpc("editor_farm_save", {
+    p_kvk_id: editorSeason(),
     p_id: id,
     p_name: name,
     p_player: player,
@@ -39,13 +40,25 @@ function saveEditorFarm({ id = null, name, player, power, killpoints, deads, ch:
     p_ch: cityHallLevel,
     p_acc_type: accountType,
     p_main: main,
-  });
+  }, { auth: true });
 }
 
 function deleteEditorFarm(id) {
-  return supabaseRpc("editor_farm_delete", { p_id: id });
+  return supabaseRpc("editor_farm_delete", { p_id: id, p_kvk_id: editorSeason() }, { auth: true });
 }
 
-function loadAllEquipmentRows() {
-  return supabaseSelectAll("equipment", "select=*");
+function editorSeason() {
+  const id = Number(document.getElementById("farmSeason").value);
+  if (!id) throw new Error("Select a KvK first.");
+  return id;
+}
+
+async function loadAllEquipmentRows() {
+  const [items, pairs] = await Promise.all([
+    supabaseSelectAll("governor_equipment", "select=item&order=governor_id,march,slot"),
+    supabaseSelectAll("commander_pairs", "select=commander1,commander2&order=governor_id,pair_no"),
+  ]);
+  return Array.from({ length: Math.max(items.length, pairs.length) }, (_, index) => ({
+    item: items[index]?.item, pair1_comm1: pairs[index]?.commander1, pair1_comm2: pairs[index]?.commander2,
+  }));
 }

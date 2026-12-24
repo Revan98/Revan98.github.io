@@ -118,8 +118,7 @@ async function renderPlayerCard(governorId) {
       const isMain = resolveFarmMainId(safeId) === safeId;
       const isFarm = accountType === "farm";
       const farms = isMain ? loadGovernorFarms(safeId) : [];
-      const farmIds = farms.map((farm) => farm.id);
-      const farmKvK = farmIds.length ? loadFarmKvKStats(safeId) : [];
+      const farmKvK = loadFarmKvKStats(safeId);
       const farmOwner = isFarm ? loadFarmOwner(safeId) : null;
       const history = loadGovernorHistory(safeId);
 
@@ -163,13 +162,13 @@ async function renderPlayerCard(governorId) {
 
 function renderHistoryCards(rows) {
   document.getElementById("pc-history-table").innerHTML = rows.length
-    ? renderKvkGainBoxes(rows)
+    ? renderKvkGainBoxes(rows, { includeAcclaim: true })
     : `<div class="pc-empty">No historical KvK data found.</div>`;
 }
 
 function renderFarmKvKCards(rows) {
   const container = document.getElementById("pc-farm-kvk-table");
-  container.innerHTML = renderFarmKvKGroups(rows)
+  container.innerHTML = renderFarmKvKGroups(rows, { includeAcclaim: true })
     .map(
       (group, index) => `<div class="pc-farm-kvk-group${index === 0 ? " is-open" : ""}">
       <div class="pc-farm-kvk-label">

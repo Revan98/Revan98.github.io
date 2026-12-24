@@ -4,7 +4,7 @@ function formatCsvPercent(value) {
 }
 
 function getExportFileName() {
-  const kingdomId = '2247' || "dkp";
+  const kingdomId = kvkContext.kd;
   const kvkPart = kvkContext.kvkNumber ? `_kvk${kvkContext.kvkNumber}` : "";
   const lastSnapshot =
     kvkContext.snapshotDates[kvkContext.snapshotDates.length - 1] || "export";
@@ -145,12 +145,6 @@ const COLUMNS = [
     cellRenderer: (params) =>
       renderDeadsPowerDiffStack(params.data.deadsDiff, params.data.powerDiff),
   },
-  {
-    colId: "acclaim",
-    headerName: "Acclaim",
-    valueGetter: (params) => toNumberOrZero(params.data.acclaim),
-    valueFormatter: (params) => (params.data?.acclaim == null ? "" : formatNumber(params.value)),
-  },
   sumMetricColumn({
     headerName: "Min DKP",
     field: "minDkp",
@@ -193,7 +187,6 @@ const EXPORT_COLUMNS = [
   ["Vacation", "vacation"],
   ["Status", "status"],
   ["Power diff", "powerDiff"],
-  ["Acclaim", "acclaim"],
 ].map(([title, data, isPercent]) => ({ title, data, isPercent: !!isPercent }));
 
 const SUM_FIELDS = new Set(["sumMinDkp", "sumDkp", "sumDkpPercent"]);
@@ -480,7 +473,6 @@ function renderCard(row, rowIndex, rank) {
       ${field("Killpoints", `<span class="${kpCssClass}">${formatSignedNumber(row.killPointsDiff)}</span>`)}
       ${field("T4 / T5", renderTroopDiffStack(row.t4Diff, row.t5Diff))}
       ${field("Deads / Power", renderDeadsPowerDiffStack(row.deadsDiff, row.powerDiff))}
-      ${field("Acclaim", formatNumber(row.acclaim))}
       ${field("Min DKP", metric(row.minDkp, row.sumMinDkp, formatNumber))}
       ${field("DKP", metric(row.dkp, row.sumDkp, formatNumber))}
       ${field("DKP %", metric(row.dkpPercent, row.sumDkpPercent, formatPercent))}
@@ -532,7 +524,7 @@ function scheduleCardLayout() {
   });
 }
 
-const CARD_SORT_COLUMNS = ["name", "killPointsDiff", "t4t5", "deadsPower", "acclaim", "minDkp", "dkp", "dkpPercent"];
+const CARD_SORT_COLUMNS = COLUMNS.filter(column => column.sortable !== false).map(column => column.colId);
 const cardSortColumn = (columnId) => COLUMNS.find((column) => column.colId === columnId);
 let cardSort = { colId: "dkp", dir: "desc" };
 let cardSortElement = null;
@@ -630,20 +622,25 @@ function renderTotals(rows = []) {
   }
 }
 
-async function recalculateDashboard() {
+async function recalculateDashboard(refreshRows = false) {
   const enabled = dashboardSettings.configured();
   const starting = enabled && !scoringEnabled && gridApi !== null;
-  // The initial settings save and the first minimums commit together in Supabase.
-  if (starting) {
+  // Reload after minimums freeze or the eligible players and farm totals change.
+  if (starting || refreshRows) {
     dashboardInputs = await loadDashboardInputs();
     renderTotals(dashboardInputs);
   }
-  scoringEnabled = enabled;
   const modifiers = dashboardSettings.get();
   // Placeholders are display-only. Keep the imported inputs intact for first setup.
-  allRows = enabled
+  const rows = enabled
     ? scoreDashboardRows(dashboardInputs, modifiers)
     : dashboardInputs.map((row) => ({ ...row, ...PENDING_SCORES }));
+  renderDashboard(rows, enabled, modifiers);
+}
+
+function renderDashboard(rows, enabled, modifiers) {
+  scoringEnabled = enabled;
+  allRows = rows;
   if (gridApi) gridApi.setGridOption("rowData", allRows);
   else initTable(allRows);
 
@@ -655,27 +652,58 @@ async function recalculateDashboard() {
   const dkpKey = hasSums ? "sumDkp" : "dkp";
   const top3 = [...allRows].sort((a, b) => b[dkpKey] - a[dkpKey]).slice(0, 3);
   renderTopPlayers(top3, dkpKey);
-  document.querySelector(".info-box-formula").textContent =
-    `(T4×${modifiers.t4}) + (T5×${modifiers.t5}) + (Deads×${modifiers.deads})`;
+  if (modifiers) {
+    document.querySelector(".info-box-formula").textContent =
+      `(T4×${modifiers.t4}) + (T5×${modifiers.t5}) + (Deads×${modifiers.deads})`;
+  } else {
+    document.querySelector(".info-box-title").textContent = "DKP scores";
+    document.querySelector(".info-box-formula").textContent = "Imported with this KvK’s stats";
+  }
 }
 
 async function initDashboard() {
   const spinner = document.getElementById("loading-spinner");
   try {
-    await loadKvkContext();
-    initTimeline();
-    await dashboardSettings.load();
-    dashboardInputs = await loadDashboardInputs();
-    await recalculateDashboard();
-    renderTotals(dashboardInputs);
-    dashboardSettings.start(recalculateDashboard);
+    const { kd, kvk } = readSelection();
+    const back = document.getElementById("select-kvk");
+    back.href = kd ? `index.html?kd=${encodeURIComponent(kd)}` : "index.html";
+    if (!kvk) {
+      location.replace(back.href);
+      return;
+    }
+    await loadKvkContext(kd, kvk);
+    const title = `Kingdom ${kvkContext.kd} · KvK ${kvkContext.kvkNumber}`;
+    document.title = title + " · DKP stats";
+    document.getElementById("dashboard-title").textContent = title;
+
+    if (kvkContext.scoring === "fixed") {
+      // Kingdom 2552 uses its imported minimums and a fixed score formula.
+      const modifiers = { t4: 5, t5: 10, deads: 15 };
+      const inputs = await loadDashboardInputs();
+      renderDashboard(scoreDashboardRows(inputs, modifiers), true, modifiers);
+      renderTotals(inputs);
+    } else if (kvkContext.scoring === "imported") {
+      const rows = await loadImportedScores();
+      renderDashboard(rows, true, null);
+      renderTotals(rows);
+    } else {
+      initTimeline();
+      await dashboardSettings.load();
+      dashboardInputs = await loadDashboardInputs();
+      await recalculateDashboard();
+      renderTotals(dashboardInputs);
+      dashboardSettings.start(recalculateDashboard);
+      document.getElementById("dashboard-settings-button").hidden = false;
+    }
 
     requestAnimationFrame(() =>
       document.getElementById("gridWrapper").classList.add("visible"),
     );
   } catch (event) {
     console.error(event);
-    showToast(event.message || "Failed to load data", "error");
+    document.querySelector(".stats-row").hidden = true;
+    document.getElementById("dashboard-title").textContent = event.message || "Failed to load data";
+    document.getElementById("dashboard-recovery").hidden = false;
   } finally {
     spinner.style.display = "none";
   }

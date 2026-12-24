@@ -53,7 +53,7 @@ function loadSkinManifest() {
 async function scrapeSkinNamesFromDatabase() {
   try {
     const names = new Set();
-    for (const row of await supabaseSelectAll("skins", "select=*")) {
+    for (const row of await supabaseSelectAll("governor_skins", "select=skin1:skin&order=governor_id,skin_no")) {
       for (const [column, value] of Object.entries(row)) {
         if (!/^skin\d+$/.test(column) || !value || ["none", "0"].includes(String(value).toLowerCase())) continue;
         names.add(String(value).trim());
@@ -81,7 +81,7 @@ function _scrapeIconsFromRows(rows) {
 
     const equipmentNames = new Set();
     const commanderNames = new Set();
-    for (const row of rows.slice(0, 500)) {
+    for (const row of rows) {
       for (const column of itemColumns) {
         const value = row[column];
         if (!value || ["none", "0"].includes(String(value).toLowerCase())) continue;

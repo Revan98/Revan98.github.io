@@ -254,6 +254,9 @@ function renderFarmKvKBoxes(rows) {
 }
 
 function scoreGovernorHistory(governorId) {
+  if (kvkContext.scoring !== "dashboard") {
+    return { history: loadGovernorHistory(governorId), farmKvK: loadFarmKvKStats(governorId) };
+  }
   const farmPoints = new Map();
   const scored = (row) => dashboardSettings.configured(row.kvkNumber);
   const farmKvK = loadFarmKvKStats(governorId).filter(scored).map((farm) => {
@@ -328,11 +331,14 @@ async function openGovernorModal(governorId, governorName) {
     };
     try {
       const [bundle] = await Promise.all([
-        supabaseRpc("dashboard_governor_inputs", {
-          p_kd: kvkContext.kd,
-          p_gov: Number(governorId),
-          p_first_sums: FIRST_KVK_WITH_SUMS,
-        }),
+        kvkContext.scoring !== "dashboard"
+          ? loadPlayerBundle(governorId, kvkContext.kd)
+          : supabaseRpc("dashboard_governor_inputs", {
+              p_kvk_id: kvkContext.kvkId,
+              p_kd: kvkContext.kd,
+              p_gov: Number(governorId),
+              p_first_sums: FIRST_KVK_WITH_SUMS,
+            }),
         loadEquipmentReferenceData(),
       ]);
       if (token !== governorModalToken) return;

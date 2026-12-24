@@ -1,5 +1,39 @@
+const SCORING_KINGDOM = "2247";
+
+function readSelection() {
+  const params = new URLSearchParams(location.search);
+  function numberParam(key) {
+    if (!params.has(key)) return null;
+    const value = normalizeNumericId(params.get(key));
+    if (!value || Number(value) < 1 || !Number.isSafeInteger(Number(value)) || params.getAll(key).length !== 1) {
+      throw new Error("Invalid kingdom or KvK in this link.");
+    }
+    return value;
+  }
+  const kvk = numberParam("kvk");
+  // Older dashboard bookmarks only specified the KvK number.
+  const kd = numberParam("kd") ?? (kvk ? SCORING_KINGDOM : null);
+  return { kd, kvk };
+}
+
+async function listKingdoms() {
+  const seasons = await supabaseSelectAll("kvks",
+    "select=kingdom,kvk_number,name,is_latest&order=kingdom.asc,kvk_number.desc");
+  const kingdoms = new Map();
+  for (const season of seasons) {
+    const id = normalizeNumericId(season.kingdom);
+    if (!id || Number(id) < 1 || !Number.isSafeInteger(Number(id))) continue;
+    if (!kingdoms.has(id)) kingdoms.set(id, { id, count: 0, latest: season });
+    const kingdom = kingdoms.get(id);
+    kingdom.count++;
+    if (season.is_latest) kingdom.latest = season;
+  }
+  return [...kingdoms.values()].sort((a, b) => Number(a.id) - Number(b.id));
+}
+
 const kvkContext = {
   kd: null,
+  scoring: null,
   kvkId: null,
   kvkNumber: null,
   kvkName: null,
@@ -11,22 +45,19 @@ function listKvks(kingdomId) {
   return supabaseRpc("kvk_list", { p_kd: String(kingdomId) });
 }
 
-async function loadKvkContext() {
-  const kingdomId = '2247';
-  if (!kingdomId) throw new Error("Invalid or missing kingdom ID");
-
-  const kvkNumber = getKvkNumberFromURL();
+async function loadKvkContext(kingdomId, kvkNumber) {
   const context = await supabaseRpc("kvk_context", {
     p_kd: kingdomId,
-    p_kvk: kvkNumber ? Number(kvkNumber) : null,
+    p_kvk: Number(kvkNumber),
   });
-  if (!context) throw new Error("No KvK found in DB for this kingdom/KvK selection");
+  if (!context) throw new Error(`Kingdom ${kingdomId} has no KvK ${kvkNumber}.`);
 
   const last = context.snapshots.find((snapshot) => snapshot.isLast === true);
   if (!last) throw new Error("This KvK has no final snapshot yet");
 
   Object.assign(kvkContext, {
     kd: kingdomId,
+    scoring: kingdomId === SCORING_KINGDOM ? "dashboard" : kingdomId === "2552" ? "fixed" : "imported",
     kvkId: context.kvk.id,
     kvkNumber: context.kvk.kvkNumber,
     kvkName: context.kvk.name,
@@ -36,11 +67,24 @@ async function loadKvkContext() {
   return kvkContext;
 }
 
-function loadDashboardRows() {
-  return supabaseRpc("dashboard_rows", {
-    p_kd: kvkContext.kd,
-    p_snapshot_id: kvkContext.lastSnapshotId,
-  });
+// Keep compatibility with other kingdoms that still supply scores in a spreadsheet.
+async function loadImportedScores() {
+  const fields = [
+    "id:governor_id", "governor_names(name)", "killPointsDiff:kp_diff", "powerDiff:power_diff",
+    "t4Diff:t4_diff", "t5Diff:t5_diff", "deadsDiff:deads_diff", "vacation", "status",
+    "minDkp:min_dkp", "dkp", "dkpPercent:dkp_percent", "sumMinDkp:sum_min_dkp",
+    "sumDkp:sum_dkp", "sumDkpPercent:sum_dkp_percent",
+  ];
+  const rows = await supabaseSelectAll("stats",
+    `select=${fields.join(",")}&snapshot_id=eq.${kvkContext.lastSnapshotId}` +
+    "&or=(vacation.is.null,vacation.not.ilike.YES)&order=governor_id.asc");
+  return rows.map(({ governor_names, ...row }) => ({
+    ...row, id: String(row.id), name: governor_names?.name ?? String(row.id),
+    vacation: row.vacation ?? "NO", status: row.status ?? "OK",
+    sumMinDkp: row.sumMinDkp ?? row.minDkp,
+    sumDkp: row.sumDkp ?? row.dkp,
+    sumDkpPercent: row.sumDkpPercent ?? row.dkpPercent,
+  }));
 }
 
 function loadGovernorSeries(governorId) {

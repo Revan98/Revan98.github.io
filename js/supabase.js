@@ -1,5 +1,5 @@
-const SUPABASE_URL = "https://ctdxpoysboylxwkcsalc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_I2g3gpcG5kqTtcIfBhw9pw_PdlKOwxu";
+const SUPABASE_URL = "https://idyzewymvokptakcsipz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_qqJ3f9d2s-mMQLlCYK_nbw_S8TvXrey";
 
 const FIRST_KVK_WITH_SUMS = 8;
 
@@ -7,7 +7,7 @@ function kvkHasSums(kvkNumber) {
   return !(Number(kvkNumber) < FIRST_KVK_WITH_SUMS);
 }
 
-const SUPABASE_SESSION_KEY = "sb-session";
+const SUPABASE_SESSION_KEY = "rok_session_idyzewymvokptakcsipz";
 let supabaseSession = null;
 try {
   const saved = JSON.parse(sessionStorage.getItem(SUPABASE_SESSION_KEY) || "null");

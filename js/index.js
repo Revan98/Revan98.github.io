@@ -1,107 +1,69 @@
-function getToastContainer() {
-  let container = document.getElementById("toast-container");
-  if (!container) {
-    container = document.createElement("div");
-    container.id = "toast-container";
-    container.className = "toast-container";
-    document.body.appendChild(container);
+// The URL is the single source of navigation state, including Back and Forward.
+const selectionHeading = document.getElementById("kvk-heading");
+const selectionList = document.getElementById("kvk-list");
+const selectionMessage = document.getElementById("kvk-empty");
+const selectionBack = document.getElementById("all-kingdoms");
+const selectionNames = loadKvkNames();
+let pageVersion = 0;
+
+function kingdomBoxHtml({ id, count, latest }, names) {
+  const title = expandKvkName(latest.name, latest.kvk_number, names);
+  return `
+    <a ${selectionCardAttrs(latest.name, names)} href="?kd=${encodeURIComponent(id)}" data-select>
+      <div class="kvk-title">Kingdom ${escapeHtml(id)}
+        <span class="kvk-badge">${count} ${count === 1 ? "KvK" : "KvKs"}</span>
+      </div>
+      <div class="latest-season">Latest · ${escapeHtml(title)}</div>
+    </a>`;
+}
+
+async function renderSelection(moveFocus = false) {
+  const version = ++pageVersion;
+  let kd, kvk;
+  let warning = "";
+  try {
+    ({ kd, kvk } = readSelection());
+  } catch (error) {
+    warning = error.message;
   }
-  return container;
-}
-
-const TOAST_ICONS = {
-  error: "fa-solid fa-circle-exclamation",
-  info: "fa-solid fa-circle-info",
-  success: "fa-solid fa-circle-check",
-};
-
-function showToast(message, type = "info", duration = 5000) {
-  const container = getToastContainer();
-
-  const toast = document.createElement("div");
-  toast.className = `toast toast-${type}`;
-  toast.setAttribute("role", "alert");
-
-  const icon = document.createElement("i");
-  icon.className = `toast-icon ${TOAST_ICONS[type] || TOAST_ICONS.info}`;
-
-  const text = document.createElement("span");
-  text.className = "toast-message";
-  text.textContent = message;
-
-  const closeButton = document.createElement("button");
-  closeButton.className = "toast-close";
-  closeButton.setAttribute("aria-label", "Dismiss");
-  closeButton.innerHTML = '<i class="fa-solid fa-xmark"></i>';
-
-  toast.append(icon, text, closeButton);
-  container.appendChild(toast);
-
-  requestAnimationFrame(() => toast.classList.add("show"));
-
-  const remove = () => {
-    toast.classList.remove("show");
-    toast.classList.add("hide");
-    toast.addEventListener("transitionend", () => toast.remove(), {
-      once: true,
-    });
-  };
-
-  closeButton.addEventListener("click", remove);
-  if (duration > 0) setTimeout(remove, duration);
-}
-
-function selectKingdom(kingdomId) {
-  window.location.href = "selectkvk.html?kd=" + kingdomId;
-}
-
-const hamburger = document.getElementById("hamburger");
-const navigationLinks = document.getElementById("nav-links");
-hamburger.addEventListener("click", () => {
-  navigationLinks.classList.toggle("show");
-  hamburger.classList.toggle("open");
-});
-
-document.addEventListener("click", (event) => {
-  if (!hamburger.contains(event.target) && !navigationLinks.contains(event.target)) {
-    navigationLinks.classList.remove("show");
-    hamburger.classList.remove("open");
+  if (kvk) {
+    location.replace(`dashboard.html?kd=${encodeURIComponent(kd)}&kvk=${encodeURIComponent(kvk)}`);
+    return;
   }
-});
 
-navigationLinks.querySelectorAll("a").forEach((link) => {
-  link.addEventListener("click", () => {
-    navigationLinks.classList.remove("show");
-    hamburger.classList.remove("open");
-  });
-});
+  document.title = kd ? `Kingdom ${kd} · Select KvK` : "Select kingdom";
+  selectionHeading.textContent = kd ? `Kingdom ${kd}` : "Select a kingdom";
+  document.getElementById("kvk-subheading").hidden = !kd;
+  selectionBack.hidden = !kd;
+  selectionList.replaceChildren();
+  selectionList.classList.toggle("kingdom-list", !kd);
+  selectionList.setAttribute("aria-busy", "true");
+  selectionMessage.textContent = kd ? "Loading KvKs…" : "Loading kingdoms…";
+  if (moveFocus) selectionHeading.focus();
 
-const THEME_KEY = "theme";
-const themeToggle = document.getElementById("toggle-theme");
-
-function getCurrentTheme() {
-  const saved = localStorage.getItem(THEME_KEY);
-  if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  try {
+    const [names, items] = await Promise.all([selectionNames, kd ? listKvks(kd) : listKingdoms()]);
+    if (version !== pageVersion) return;
+    selectionList.innerHTML = items.map(item =>
+      kd ? kvkBoxHtml(kd, item, names) : kingdomBoxHtml(item, names)).join("");
+    selectionMessage.textContent = items.length ? warning :
+      (kd ? `No KvKs found for kingdom ${kd}.` : "No kingdoms available yet.");
+  } catch (error) {
+    if (version !== pageVersion) return;
+    console.error(error);
+    selectionMessage.textContent = `Could not load ${kd ? "KvKs" : "kingdoms"}. Please refresh the page.`;
+  } finally {
+    if (version === pageVersion) selectionList.removeAttribute("aria-busy");
+  }
 }
 
-function applyTheme(theme) {
-  document.body.classList.remove("light", "dark");
-  document.body.classList.add(theme);
-  document.body.setAttribute("data-ag-theme-mode", theme);
-  localStorage.setItem(THEME_KEY, theme);
-}
-
-function initTheme() {
-  const theme = getCurrentTheme();
-  applyTheme(theme);
-  themeToggle.checked = theme === "dark";
-}
-
-themeToggle.addEventListener("change", () => {
-  applyTheme(themeToggle.checked ? "dark" : "light");
+document.addEventListener("click", event => {
+  const link = event.target.closest("a[data-select]");
+  if (!link || event.defaultPrevented || event.button !== 0 ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (link.href !== location.href) history.pushState(null, "", link.href);
+  renderSelection(true);
 });
-
-initTheme();
+window.addEventListener("popstate", () => renderSelection(true));
+renderSelection();

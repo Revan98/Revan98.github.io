@@ -44,16 +44,61 @@ let allCommanderNames = [];
 let allSkinNames = [];
 
 
-(async () => {
-  buildArmamentStatRows();
-  const connected = connectToDatabase();
-  await loadEquipmentReferenceData();
-  populateArmamentSelects();
-  loadIconManifest();
-  loadSkinManifest();
-  await connected;
-  preloadIconsFromDatabase();
-})();
+const adminLogin = document.getElementById("adminLogin");
+const adminMessage = document.getElementById("adminMessage");
+const farmSeason = document.getElementById("farmSeason");
+let editorInitialized = false;
+
+async function openAdminEditor(credentials) {
+  const button = adminLogin.querySelector("button");
+  button.disabled = true;
+  adminMessage.textContent = "Checking access…";
+  try {
+    if (credentials) await supabaseSignIn(credentials.get("email"), credentials.get("password"));
+    if (!await supabaseRpc("is_kvk_admin", {}, { auth: true })) {
+      throw new Error("Editing requires a test project admin account.");
+    }
+    const seasons = await supabaseSelectAll("kvks", "select=id,kvk_number&kingdom=eq.2247&order=kvk_number.desc");
+    farmSeason.replaceChildren(...seasons.map(row => new Option("KvK " + row.kvk_number, row.id)));
+    if (!editorInitialized) {
+      await loadEquipmentReferenceData();
+      buildArmamentStatRows();
+      populateArmamentSelects();
+      loadIconManifest();
+      loadSkinManifest();
+      editorInitialized = true;
+    }
+    await connectToDatabase();
+    if (!editorReady) throw new Error("Could not open the editor. Please try again.");
+    document.getElementById("adminEmail").textContent = supabaseUser().email;
+    document.getElementById("adminPanel").hidden = true;
+    document.getElementById("adminEditor").hidden = false;
+    preloadIconsFromDatabase();
+  } catch (error) {
+    supabaseSignOut();
+    adminMessage.textContent = error.message;
+  } finally {
+    adminLogin.elements.password.value = "";
+    button.disabled = false;
+  }
+}
+adminLogin.addEventListener("submit", event => {
+  event.preventDefault();
+  openAdminEditor(new FormData(adminLogin));
+});
+document.getElementById("adminSignOut").addEventListener("click", () => {
+  supabaseSignOut();
+  location.reload();
+});
+farmSeason.addEventListener("change", () => {
+  farmRows = [];
+  farmNewRowOpen = false;
+  farmsTableBody.replaceChildren();
+  renderFarmsTable(true);
+});
+window.addEventListener("DOMContentLoaded", () => {
+  if (supabaseUser()) openAdminEditor();
+});
 
 const loadGovernorButton = document.getElementById("loadGovBtn");
 const saveButton = document.getElementById("saveBtn");

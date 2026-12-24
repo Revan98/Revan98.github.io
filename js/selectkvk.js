@@ -25,7 +25,7 @@ function expandKvkName(rawName, kvkNumber, names) {
   const numberLabel = `KvK ${kvkNumber}`;
   const skin = findKvkSkin(rawName, names);
   if (skin) return `${numberLabel} ${skin.name}`;
-  if (!rawName || !rawName.trim()) return numberLabel;
+  if (!rawName || !rawName.trim() || /^kvk$/i.test(rawName.trim())) return numberLabel;
   const lastToken = rawName.trim().split(/[\s_]+/).pop();
   if (!lastToken || /^kvk\d*$/i.test(lastToken)) return numberLabel;
   return rawName;
@@ -43,52 +43,26 @@ function statHtml(label, value) {
     </div>`;
 }
 
-function kvkBoxHtml(kingdomId, key, names) {
-  const label = expandKvkName(key.name, key.kvkNumber, names);
-  const badge = key.isLatest ? '<span class="kvk-badge">Latest</span>' : "";
-  const skin = findKvkSkin(key.name, names);
+function selectionCardAttrs(name, names) {
+  const skin = findKvkSkin(name, names);
   const backgroundStyle = skin && skin.img
     ? ` style="--kvk-bg: url('${new URL(`icons/kvks/${encodeURIComponent(skin.img)}.webp`, document.baseURI).href}')"`
     : "";
+  return `class="kingdom-box kvk-box${backgroundStyle ? " has-bg" : ""}"${backgroundStyle}`;
+}
+
+function kvkBoxHtml(kingdomId, key, names) {
+  const label = expandKvkName(key.name, key.kvkNumber, names);
+  const badge = key.isLatest ? '<span class="kvk-badge">Latest</span>' : "";
   const href = `dashboard.html?kd=${encodeURIComponent(kingdomId)}&kvk=${encodeURIComponent(key.kvkNumber)}`;
   return `
-    <a class="kingdom-box kvk-box${backgroundStyle ? " has-bg" : ""}" href="${href}"${backgroundStyle}>
+    <a ${selectionCardAttrs(key.name, names)} href="${href}">
       <div class="kvk-title">${escapeHtml(label)} ${badge}</div>
       <div class="kvk-stats">
         ${statHtml("Kill Points", key.kp)}
         ${statHtml("T4 Kills", key.t4)}
         ${statHtml("T5 Kills", key.t5)}
         ${statHtml("Deads", key.deads)}
-        ${statHtml("Acclaim", key.acclaim)}
       </div>
     </a>`;
 }
-
-async function initSelectKvk() {
-  const kingdomId = '2247';
-  const heading = document.getElementById("kvk-heading");
-  const list = document.getElementById("kvk-list");
-  const empty = document.getElementById("kvk-empty");
-  heading.innerHTML = `<h1>Kingdom ${kingdomId}</h1><p class="muted">Select a KvK</p>`;
-
-  let names;
-  let kvks;
-  try {
-    [names, kvks] = await Promise.all([loadKvkNames(), listKvks(kingdomId)]);
-  } catch (event) {
-    console.error("Failed to load KvK data:", event);
-    empty.textContent = "Failed to load KvK data.";
-    empty.style.display = "block";
-    return;
-  }
-
-  if (!kvks.length) {
-    empty.style.display = "block";
-    return;
-  }
-
-  list.className = "container";
-  list.innerHTML = kvks.map((kvk) => kvkBoxHtml(kingdomId, kvk, names)).join("");
-}
-
-initSelectKvk();

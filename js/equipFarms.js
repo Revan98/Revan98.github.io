@@ -34,6 +34,13 @@ function buildFarmRow(row) {
         field: numericField.key,
       }),
     );
+    if (row && numericField.key === "player_id") tableCell.firstElementChild.readOnly = true;
+    if (row?.inferred && numericField.key === "name") {
+      const label = document.createElement("small");
+      label.textContent = "Inferred link";
+      label.title = "Copied from the original list or a previous KvK. Save to confirm.";
+      tableCell.append(label);
+    }
     tableRow.appendChild(tableCell);
   });
 
@@ -153,7 +160,7 @@ async function saveFarmRow(tableRow, isNew) {
 
 async function deleteFarmRow(id, name) {
   if (!editorReady) return;
-  if (!confirm(`Delete farm account "${name || id}"? This cannot be undone.`)) return;
+  if (!confirm(`Remove this KvK link for "${name || id}"? Other KvKs and the player profile will be kept.`)) return;
   try {
     await deleteEditorFarm(id);
     setImportStatus(farmImportStatus, `Deleted "${name || id}".`, "ok");
@@ -205,7 +212,10 @@ async function renderFarmsTable(reload = false) {
 
   if (reload || !farmRows.length) {
     try {
-      farmRows = await listEditorFarms();
+      const selected = editorSeason();
+      const rows = await listEditorFarms();
+      if (selected !== editorSeason()) return;
+      farmRows = rows;
     } catch (event) {
       console.error("renderFarmsTable:", event);
       setImportStatus(farmImportStatus, "Could not load farm accounts: " + event.message, "err");

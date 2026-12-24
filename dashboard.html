@@ -26,11 +26,12 @@
         </button>
 
         <div class="nav-links" id="nav-links">
-          <a href="index.html">Select KvK</a>
+          <a href="index.html">Kingdoms</a>
+          <a id="select-kvk" href="index.html">Select KvK</a>
           <a href="playercard.html">Player Card</a>
         </div>
 
-        <button id="dashboard-settings-button" type="button" title="settings"
+        <button id="dashboard-settings-button" type="button" hidden title="settings"
           aria-label="Settings" aria-haspopup="dialog" aria-controls="dashboard-settings" disabled>
           <i class="fa-solid fa-gear" aria-hidden="true"></i>
         </button>
@@ -45,7 +46,7 @@
 
     <dialog id="dashboard-settings" aria-labelledby="dashboard-settings-title">
       <div class="settings-heading">
-        <h2 id="dashboard-settings-title">DKP settings</h2>
+        <h2 id="dashboard-settings-title">Settings</h2>
         <button id="settings-close" type="button" aria-label="Close settings">
           <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
@@ -64,6 +65,32 @@
         <span id="settings-user"></span>
         <button id="settings-sign-out" class="shared-style-btn" type="button">Sign out</button>
       </div>
+      <div id="settings-pages" role="group" aria-label="Settings section" hidden>
+        <button type="button" id="settings-dkp-tab" aria-controls="settings-modifiers" aria-pressed="true">DKP scoring</button>
+        <button type="button" id="settings-vacation-tab" aria-controls="settings-vacations" aria-pressed="false">Vacation list</button>
+      </div>
+      <form id="settings-vacations" hidden>
+        <p class="vac-help">Saving applies to all snapshots in this KvK, including future imports. Selected governors appear on the bot’s vacation list and are excluded from rankings and farm totals.</p>
+        <div>
+          <label for="vac-ids">Add governor IDs</label>
+          <div class="vac-entry">
+            <textarea id="vac-ids" class="file" rows="2" placeholder="Separate IDs with commas, spaces or new lines" spellcheck="false"></textarea>
+            <button type="button" class="shared-style-btn" id="vac-add">Add IDs</button>
+          </div>
+        </div>
+        <div>
+          <div class="vac-tools">
+            <input id="vac-search" type="search" class="file" aria-label="Find governor by name or ID" placeholder="Search name or ID" />
+            <button type="button" id="vac-selected" aria-pressed="false">Selected only</button>
+          </div>
+          <div class="vac-summary">
+            <strong id="vac-count" aria-live="polite"></strong>
+            <button type="button" id="vac-clear">Clear list</button>
+          </div>
+          <div id="vac-players" role="group" aria-label="Governors"></div>
+        </div>
+        <button class="primary" type="submit" id="vac-save">Save vacation list</button>
+      </form>
       <form id="settings-modifiers" hidden>
         <h3>DKP multipliers</h3>
         <div class="settings-fields">
@@ -93,6 +120,8 @@
     <main class="page-main">
       <div class="container-dash">
         <section>
+          <h1 id="dashboard-title"></h1>
+          <p id="dashboard-recovery" hidden><a href="index.html">Choose a kingdom</a></p>
           <div id="top-players" class="podium-row" hidden>
             <div class="player-box" data-rank="2">
               <div class="player-medal">
@@ -213,7 +242,9 @@
     <script src="js/govModal.js"></script>
     <script src="js/timeline.js"></script>
     <script src="js/powerRanges.js"></script>
+    <script src="js/dashboardVacations.js"></script>
     <script src="js/dashboardSettings.js"></script>
     <script src="js/dashboard.js"></script>
   </body>
 </html>
+

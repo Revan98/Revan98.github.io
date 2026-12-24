@@ -31,7 +31,7 @@ function renderKvkGainStat(label, base, sum, showRollup, options = {}) {
     </div>`;
 }
 
-function renderKvkGainBoxes(rows) {
+function renderKvkGainBoxes(rows, { includeAcclaim = false } = {}) {
   if (!rows.length) {
     return `<div class="gov-modal-empty">No historical data found for this governor.</div>`;
   }
@@ -46,13 +46,13 @@ function renderKvkGainBoxes(rows) {
       return `
         <div class="kvk-gain-box">
           <div class="kvk-gain-title">${escapeHtml(row.kvk)}</div>
-          <div class="kvk-gain-stats">
+          <div class="kvk-gain-stats${includeAcclaim ? "" : " cols-2"}">
             ${renderKvkGainStat("Kill Points", row.kpDiff, row.sumKpDiff, hasFarmRollup)}
             ${renderKvkGainStat("T4 Kills", row.t4Diff, row.sumT4Diff, hasFarmRollup)}
             ${renderKvkGainStat("T5 Kills", row.t5Diff, row.sumT5Diff, hasFarmRollup)}
             ${renderKvkGainStat("Deads", row.deadsDiff, row.sumDeadsDiff, hasFarmRollup)}
             ${renderKvkGainStat("Power", row.powerDiff, row.sumPowerDiff, hasFarmRollup)}
-            ${renderKvkGainStat("Acclaim", row.acclaim, row.sumAcclaim, hasFarmRollup, { hideZero: true })}
+            ${includeAcclaim ? renderKvkGainStat("Acclaim", row.acclaim, row.sumAcclaim, hasFarmRollup, { hideZero: true }) : ""}
             ${renderKvkGainStat("Min DKP", row.minDkp, row.sumMinDkp, hasFarmRollup, plain)}
             ${renderKvkGainStat("DKP", row.dkp, row.sumDkp, hasFarmRollup, plain)}
             ${renderKvkGainStat("DKP %", row.dkpPercent, row.sumDkpPercent, hasFarmRollup, percent)}
@@ -93,7 +93,7 @@ function renderAccountBoxes(accounts) {
   return `<div class="kvk-gains-grid">${boxes}</div>`;
 }
 
-function renderFarmKvKAccountBox(row) {
+function renderFarmKvKAccountBox(row, { includeAcclaim = false } = {}) {
   const percent = { signed: false, format: formatPercent, full: formatPercent };
   const plain = { signed: false };
   return `
@@ -102,13 +102,13 @@ function renderFarmKvKAccountBox(row) {
         <span class="kvk-gain-name">${escapeHtml(row.name)}</span>
         <span class="kvk-gain-id">${escapeHtml(row.id)}</span>
       </div>
-      <div class="kvk-gain-stats">
+      <div class="kvk-gain-stats${includeAcclaim ? "" : " cols-2"}">
         ${renderKvkGainStat("Kill Points", row.kpDiff, 0, false)}
         ${renderKvkGainStat("T4 Kills", row.t4Diff, 0, false)}
         ${renderKvkGainStat("T5 Kills", row.t5Diff, 0, false)}
         ${renderKvkGainStat("Deads", row.deadsDiff, 0, false)}
         ${renderKvkGainStat("Power", row.powerDiff, 0, false)}
-        ${renderKvkGainStat("Acclaim", row.acclaim, 0, false, { hideZero: true })}
+        ${includeAcclaim ? renderKvkGainStat("Acclaim", row.acclaim, 0, false, { hideZero: true }) : ""}
         ${renderKvkGainStat("Min DKP", row.minDkp, 0, false, plain)}
         ${renderKvkGainStat("DKP", row.dkp, 0, false, plain)}
         ${renderKvkGainStat("DKP %", row.dkpPercent, 0, false, percent)}
@@ -116,7 +116,7 @@ function renderFarmKvKAccountBox(row) {
     </div>`;
 }
 
-function renderFarmKvKGroups(rows) {
+function renderFarmKvKGroups(rows, options) {
   const grouped = {};
   rows.forEach((row) => {
     (grouped[row.kvk] ||= []).push(row);
@@ -125,6 +125,6 @@ function renderFarmKvKGroups(rows) {
     .reverse()
     .map((kvk) => ({
       kvk,
-      html: `<div class="kvk-gains-grid">${grouped[kvk].map(renderFarmKvKAccountBox).join("")}</div>`,
+      html: `<div class="kvk-gains-grid">${grouped[kvk].map(row => renderFarmKvKAccountBox(row, options)).join("")}</div>`,
     }));
 }
