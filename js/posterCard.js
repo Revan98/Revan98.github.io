@@ -265,67 +265,109 @@ function drawArmamentCard(context, iconMap, armament, cellX, topY, cellWidth, ic
   return y - topY;
 }
 
+const EQUIPMENT_RARITY_COLORS = {
+  gray: "#9ca3af",
+  green: "#22c55e",
+  blue: "#3b82f6",
+  purple: "#a855f7",
+  gold: "#f2b632",
+  unknown: "#9ca3af",
+  empty: "#9ca3af",
+};
+
+// Same arrangement as .equip-slot in shared.css, in units of the slot size.
+const EQUIPMENT_DIAMOND_LAYOUT = {
+  helm: [0, 0],
+  chest: [0, 1.08],
+  weapon: [-0.52, 1.78],
+  gloves: [0.52, 1.78],
+  legs: [0, 2.48],
+  accessory: [-0.52, 3.18],
+  accessory_sec: [0.52, 3.18],
+  boots: [0, 3.88],
+};
+const EQUIPMENT_DIAMOND_WIDTH = 2.06;
+const EQUIPMENT_DIAMOND_HEIGHT = 4.9;
+
+function posterDiamond(context, centerX, centerY, side) {
+  const half = side / Math.SQRT2;
+  context.beginPath();
+  context.moveTo(centerX, centerY - half);
+  context.lineTo(centerX + half, centerY);
+  context.lineTo(centerX, centerY + half);
+  context.lineTo(centerX - half, centerY);
+  context.closePath();
+}
+
 function drawEquipmentSlotIcon(context, iconMap, x, y, size, itemName, level, talent) {
   const empty = isEmptyValue(itemName);
-  const rarity = getEquipmentRarityByName(itemName);
-  const color = POSTER_RARITY_COLORS[rarity] || POSTER_RARITY_COLORS.unknown;
-  drawIconTile(
-    context,
-    empty ? null : iconMap.get(iconPath(itemName, "item")),
-    x,
-    y,
-    size,
-    color,
-  );
-  if (!empty) {
-    const roman = toRoman(level);
-    if (roman) {
-      const badgeWidth = Math.max(16, size * 0.42);
-      const badgeHeight = 13;
-      const badgeX = x + size / 2 - badgeWidth / 2;
-      const badgeY = y + size - badgeHeight / 2 - 2;
-      posterRoundRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight / 2);
-      context.fillStyle = "rgba(10,8,25,0.88)";
-      context.fill();
-      context.strokeStyle = "rgba(255,255,255,0.3)";
-      context.lineWidth = 1;
-      context.stroke();
-      posterText(
-        context,
-        roman,
-        badgeX + badgeWidth / 2,
-        badgeY + badgeHeight / 2 + 0.5,
-        "700 9px 'DM Sans', sans-serif",
-        "#ffd76a",
-      );
-    }
-    if (hasTalent(talent)) {
-      context.beginPath();
-      context.fillStyle = "#57e08c";
-      context.arc(x + size - 6, y + 6, 4, 0, Math.PI * 2);
-      context.fill();
-    }
+  const color = EQUIPMENT_RARITY_COLORS[getEquipmentRarityByName(itemName)];
+  const centerX = x + size / 2;
+  const centerY = y + size / 2;
+
+  posterDiamond(context, centerX, centerY, size * 0.72);
+  context.fillStyle = "rgba(10,8,25,0.55)";
+  context.fill();
+  context.save();
+  context.shadowColor = color;
+  context.shadowBlur = 10;
+  context.fillStyle = `${color}33`;
+  context.fill();
+  context.restore();
+  context.strokeStyle = color;
+  context.lineWidth = 2;
+  context.stroke();
+
+  const image = empty ? null : iconMap.get(iconPath(itemName, "item"));
+  if (image) {
+    const box = size * 0.76;
+    const scale = Math.min(box / image.width, box / image.height);
+    const width = image.width * scale;
+    const height = image.height * scale;
+    context.drawImage(image, centerX - width / 2, centerY - height / 2, width, height);
+  } else {
+    posterText(context, "—", centerX, centerY, "13px sans-serif", "rgba(255,255,255,0.35)");
+  }
+  if (empty) return;
+
+  if (hasTalent(talent)) {
+    posterDiamond(context, x + size * 0.86, y + size * 0.62, size * 0.16);
+    context.fillStyle = "#e5342f";
+    context.fill();
+    context.strokeStyle = "rgba(255,255,255,0.55)";
+    context.lineWidth = 1;
+    context.stroke();
+  }
+
+  const roman = toRoman(level);
+  if (roman) {
+    const badgeY = y + size * 0.88;
+    posterDiamond(context, centerX, badgeY, size * 0.25);
+    context.fillStyle = "#16161a";
+    context.fill();
+    context.strokeStyle = color;
+    context.lineWidth = 1.5;
+    context.stroke();
+    posterText(
+      context,
+      roman,
+      centerX,
+      badgeY + 0.5,
+      `700 ${Math.round(size * 0.115)}px 'DM Sans', sans-serif`,
+      "#ffffff",
+    );
   }
 }
 
-const EQUIPMENT_DIAMOND_ROWS = [[0], [1], [2, 3], [4], [5, 6], [7]];
-
 function drawEquipmentDiamond(context, iconMap, slots, centerX, topY, slotSize) {
-  const gapV = 6;
-  const gapHeight = 10;
-  let y = topY;
-  EQUIPMENT_DIAMOND_ROWS.forEach((indexRow) => {
-    const rowSlots = indexRow.map((index) => slots[index]);
-    const slotCount = rowSlots.length;
-    const rowWidth = slotCount * slotSize + (slotCount - 1) * gapHeight;
-    let x = centerX - rowWidth / 2;
-    rowSlots.forEach(({ itemName, lvl: level, tal: talent }) => {
-      drawEquipmentSlotIcon(context, iconMap, x, y, slotSize, itemName, level, talent);
-      x += slotSize + gapHeight;
-    });
-    y += slotSize + gapV;
+  // slots are in EQUIPMENT_SLOTS order, so position each one by its key.
+  slots.forEach(({ itemName, lvl: level, tal: talent }, index) => {
+    const [column, row] = EQUIPMENT_DIAMOND_LAYOUT[EQUIPMENT_SLOTS[index].key];
+    const x = centerX + column * slotSize - slotSize / 2;
+    const y = topY + row * slotSize;
+    drawEquipmentSlotIcon(context, iconMap, x, y, slotSize, itemName, level, talent);
   });
-  return y - gapV - topY;
+  return slotSize * EQUIPMENT_DIAMOND_HEIGHT;
 }
 
 function buildEquipmentMarches(row) {
@@ -445,7 +487,7 @@ function renderPosterContent(context, data, iconMap, width) {
   context.moveTo(centerX - 230, y);
   context.lineTo(centerX + 230, y);
   context.stroke();
-  y += 26;
+  y += 18;
 
   if (scan) {
     const stats = [
@@ -461,7 +503,6 @@ function renderPosterContent(context, data, iconMap, width) {
       ["RSS Gathered", formatNumber(scan.rssGathered)],
       ["RSS Assistance", formatNumber(scan.rssAssistance)],
       ["Helps", formatNumber(scan.helps)],
-      ["Acclaim", formatNumber(scan.acclaim)],
     ];
     const statColumns = 4;
     const boxGap = 12;
@@ -499,7 +540,7 @@ function renderPosterContent(context, data, iconMap, width) {
       width - padX,
       y + 6,
       "11px 'DM Sans', sans-serif",
-      "rgba(185,168,245,0.7)",
+      "#ffffff",
       "right",
     );
     y += 30;
@@ -515,33 +556,48 @@ function renderPosterContent(context, data, iconMap, width) {
     y += 46;
   }
 
-  y += 16;
+  y += 6;
 
-  y += 26;
+  y += 12;
+  // Equipment on the left, commander pairs stacked in a column to its right.
+  const pairBoxGap = 8;
+  const minPairColumnWidth = 58 * 2 + pairBoxGap;
+  const sideGap = 32;
+  const marchGap = 18;
+  const columnsPerRow = Math.max(1, Math.min(marches.length, 4));
+  const availableWidth = contentWidth - minPairColumnWidth - sideGap;
+  const slotSize = Math.min(
+    82,
+    Math.floor((availableWidth / columnsPerRow - marchGap) / EQUIPMENT_DIAMOND_WIDTH),
+  );
+  const diamondWidth = slotSize * EQUIPMENT_DIAMOND_WIDTH;
+  const columnWidth = diamondWidth + marchGap;
+  const equipmentWidth = columnsPerRow * columnWidth - marchGap;
+  const sectionTop = y;
+
+  let equipmentBottom = sectionTop;
   if (!marches.length) {
     posterText(
       context,
       "No equipment set.",
-      centerX,
+      padX + equipmentWidth / 2,
       y + 12,
       "13px 'DM Sans', sans-serif",
       "rgba(255,255,255,0.5)",
     );
-    y += 30;
+    equipmentBottom += 30;
   } else {
-    const slotSize = 42;
-    const columnsPerRow = Math.min(marches.length, 4);
-    const columnWidth = contentWidth / columnsPerRow;
+    let rowY = sectionTop;
     for (let index = 0; index < marches.length; index += columnsPerRow) {
       const rowMarches = marches.slice(index, index + columnsPerRow);
       let maxColumnHeight = 0;
       rowMarches.forEach((march, columnIndex) => {
-        const columnCenterX = padX + columnWidth * columnIndex + columnWidth / 2;
+        const columnCenterX = padX + columnWidth * columnIndex + diamondWidth / 2;
         posterText(
           context,
           `Equipment ${march.marchNum}`,
           columnCenterX,
-          y + 8,
+          rowY + 8,
           "600 12px 'DM Sans', sans-serif",
           "#b9a8f5",
         );
@@ -550,18 +606,66 @@ function renderPosterContent(context, data, iconMap, width) {
           iconMap,
           march.slots,
           columnCenterX,
-          y + 24,
+          rowY + 24,
           slotSize,
         );
         maxColumnHeight = Math.max(maxColumnHeight, columnHeight);
       });
-      y += 24 + maxColumnHeight + 26;
+      rowY += 24 + maxColumnHeight + 26;
     }
+    equipmentBottom = rowY;
   }
 
-  y += 16;
+  // The pairs grow to fill whatever width the equipment leaves free.
+  const nearestPairX = padX + equipmentWidth + sideGap;
+  const pairIconSize = Math.min(82, Math.floor((width - padX - nearestPairX - pairBoxGap) / 2));
+  // The commander images have blank margins (about 13% per side), so they overlap them.
+  const pairStepX = Math.round(pairIconSize * 0.76);
+  const pairRowStep = Math.round(pairIconSize * 0.9);
+  const pairColumnWidth = pairStepX + pairIconSize;
+  const pairMargin = Math.round(pairIconSize * 0.135);
+  // Line the artwork up with the right edge, without drifting too far from the equipment.
+  const alignedPairX = width - padX - pairColumnWidth + pairMargin;
+  const pairX = Math.min(alignedPairX, nearestPairX + 80);
+  let pairY = sectionTop;
+  if (!pairs.length) {
+    posterText(
+      context,
+      "No commander pairs set.",
+      pairX + pairColumnWidth / 2,
+      pairY + 12,
+      "13px 'DM Sans', sans-serif",
+      "rgba(255,255,255,0.5)",
+    );
+    pairY += 30;
+  } else {
+    posterText(
+      context,
+      "Commander pairs",
+      pairX + pairColumnWidth / 2,
+      pairY + 8,
+      "600 12px 'DM Sans', sans-serif",
+      "#b9a8f5",
+    );
+    pairY += 24;
+    pairs.forEach(([firstCommander, secondCommander]) => {
+      [firstCommander, secondCommander].forEach((commander, side) => {
+        if (isEmptyValue(commander)) return;
+        drawPlainIcon(
+          context,
+          iconMap.get(iconPath(commander, "commander")),
+          pairX + side * pairStepX,
+          pairY,
+          pairIconSize,
+        );
+      });
+      pairY += pairRowStep;
+    });
+  }
+  y = Math.max(equipmentBottom, pairY);
 
-  y += 16;
+  y += 14;
+
   if (!armaments.length) {
     posterText(
       context,
@@ -585,53 +689,18 @@ function renderPosterContent(context, data, iconMap, width) {
         const cardHeight = drawArmamentCard(context, iconMap, armament, cellX, y, cellWidth, iconSize);
         maxHeight = Math.max(maxHeight, cardHeight);
       });
+      context.strokeStyle = "rgba(255,255,255,0.14)";
+      context.lineWidth = 1;
+      for (let column = 1; column < rowArms.length; column++) {
+        const lineX = padX + cellWidth * column;
+        context.beginPath();
+        context.moveTo(lineX, y);
+        context.lineTo(lineX, y + maxHeight);
+        context.stroke();
+      }
       y += maxHeight + rowGap;
     }
   }
-
-  y += 16;
-
-  y += 26;
-  if (!pairs.length) {
-    posterText(
-      context,
-      "No commander pairs set.",
-      centerX,
-      y + 12,
-      "13px 'DM Sans', sans-serif",
-      "rgba(255,255,255,0.5)",
-    );
-    y += 30;
-  } else {
-    const columns = 5;
-    const cellWidth = contentWidth / columns;
-    const iconSize = 58;
-    const boxGap = 8;
-    const rowStep = 96;
-    pairs.forEach(([firstCommander, secondCommander], index) => {
-      const column = index % columns;
-      const row = Math.floor(index / columns);
-      const cellX = padX + cellWidth * column + cellWidth / 2;
-      const cellY = y + row * rowStep;
-      const totalWidth = iconSize * 2 + boxGap;
-      let rowStartX = cellX - totalWidth / 2;
-      [firstCommander, secondCommander].forEach((commander) => {
-        const empty = isEmptyValue(commander);
-        drawIconTile(
-          context,
-          empty ? null : iconMap.get(iconPath(commander, "commander")),
-          rowStartX,
-          cellY,
-          iconSize,
-          "#3a2f66",
-        );
-        rowStartX += iconSize + boxGap;
-      });
-    });
-    y += Math.ceil(pairs.length / columns) * rowStep;
-  }
-
-  y += 16;
 
   y += 26;
   if (!skins.length) {
