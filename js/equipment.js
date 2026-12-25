@@ -56,7 +56,7 @@ async function openAdminEditor(credentials) {
   try {
     if (credentials) await supabaseSignIn(credentials.get("email"), credentials.get("password"));
     if (!await supabaseRpc("is_kvk_admin", {}, { auth: true })) {
-      throw new Error("Editing requires a test project admin account.");
+      throw new Error("Editing requires a KvK admin account.");
     }
     const seasons = await supabaseSelectAll("kvks", "select=id,kvk_number&kingdom=eq.2247&order=kvk_number.desc");
     farmSeason.replaceChildren(...seasons.map(row => new Option("KvK " + row.kvk_number, row.id)));
