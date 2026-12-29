@@ -1029,170 +1029,353 @@
   background: var(--table-bg);
   border: 1px solid var(--table-border);
   border-radius: 10px;
-  box-shadow: 0 4px 10px rgb(0 0 0 / 0.1);
-  padding: 14px 16px 6px;
+  box-shadow: 0 4px 10px rgb(0 0 0 / .08);
+  padding: 14px 16px 4px;
   margin: 10px 0 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 .timeline-header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px 16px;
+  gap: 4px 16px;
   color: var(--text-color);
 }
-.timeline-title {
-  margin: 0;
-  font-size: 16px;
-}
-.timeline-sub {
-  font-weight: 400;
-  font-size: 13px;
-  opacity: 0.7;
-  margin-left: 6px;
-}
-.timeline-status {
-  font-size: 13px;
-}
+.timeline-card > .timeline-header { padding-bottom: 12px; }
+.timeline-title { margin: 0; font-size: 16px; }
+.timeline-row .timeline-title { font-size: 14px; }
+.timeline-sub { font-weight: 400; font-size: 13px; opacity: .73; margin-left: 9px; }
+.timeline-status { font-size: 13px; font-variant-numeric: tabular-nums; }
+.timeline-row { border-top: 1px solid var(--table-border); padding: 10px 0 5px; }
+.timeline-row .timeline-status { font-size: 12px; opacity: .85; }
 .timeline-scroll {
   overflow-x: auto;
-}
-.timeline-inner {
-  min-width: 1150px;
-  padding: 0 80px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--table-border) transparent;
 }
 .timeline-track {
+  --space: 36px;
   position: relative;
-  height: 10px;
-  margin: 78px 0;
-  border-radius: 999px;
-  background: var(--table-border);
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  min-width: calc(var(--count, 1) * var(--space));
+  font-variant-numeric: tabular-nums;
 }
-.timeline-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0;
-  border-radius: 999px;
-  background: var(--chart-line);
-  transition: width 0.6s ease;
+.timeline-segment {
+  height: 5px;
+  flex-basis: 0;
+  min-width: var(--space);
+  margin-inline: calc(var(--space) / -2);
+  background: linear-gradient(to right, var(--chart-line) var(--elapsed), var(--table-border) var(--elapsed));
 }
-.timeline-now {
-  position: absolute;
-  top: 50%;
-  width: 4px;
-  height: 22px;
-  border-radius: 2px;
-  background: var(--chart-line);
-  box-shadow: 0 0 0 3px var(--table-bg);
-  transform: translate(-50%, -50%);
-}
-.timeline-point {
-  position: absolute;
-  top: 50%;
-  width: 0;
-  height: 0;
+.timeline-card .timeline-point {
+  width: var(--space);
+  height: 44px;
+  flex: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  outline: none;
+  font: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .timeline-dot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 16px;
-  height: 16px;
-  box-sizing: border-box;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--table-border);
   border-radius: 50%;
   background: var(--table-bg);
-  border: 3px solid var(--table-border);
-  transform: translate(-50%, -50%);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-color);
 }
+.timeline-events .timeline-dot { width: 17px; height: 17px; }
 .timeline-point.is-done .timeline-dot {
-  background: var(--chart-line);
   border-color: var(--chart-line);
+  background: var(--chart-line);
+  color: light-dark(#fff, #261905);
 }
 .timeline-point.is-next .timeline-dot {
   border-color: var(--chart-line);
-  animation: timeline-pulse 1.8s ease-out infinite;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--chart-line) 22%, transparent);
 }
-@keyframes timeline-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--chart-line) 55%, transparent); }
-  100% { box-shadow: 0 0 0 10px transparent; }
+.timeline-point:is(:focus-visible,[aria-describedby]) .timeline-dot {
+  outline: 2px solid var(--text-color);
+  outline-offset: 3px;
+}
+/* Chapters sit directly on the rail. Gates rise slightly above it to leave room for the pass name. */
+.timeline-chapters .timeline-track {
+  --space: 44px;
+  --emblem: 54px;
+  --pending: light-dark(#91a5b7, #52667b);
+  --halo: 5px;
+  min-width: calc(var(--count) * var(--space));
+}
+.timeline-chapters .timeline-segment {
+  height: 10px;
+  background: linear-gradient(to right, var(--chart-line) var(--elapsed), var(--pending) var(--elapsed));
+}
+/* Leave room for the focus ring when two large emblems are neighbors. */
+.timeline-chapters .has-gate + .timeline-segment:has(+ .has-gate) {
+  min-width: calc(var(--emblem) + 6px);
+}
+.timeline-chapters .has-gate + .timeline-segment:has(+ .has-karuak:not(.has-gate)),
+.timeline-chapters .has-karuak:not(.has-gate) + .timeline-segment:has(+ .has-gate) {
+  min-width: calc(var(--space) + 6px);
+}
+.timeline-chapters .timeline-point { height: 110px; }
+.timeline-chapters .timeline-dot {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--pending);
+  background: light-dark(#f2f6f9, #182739);
+  color: var(--pending);
+}
+.timeline-chapters .timeline-point.is-done .timeline-dot {
+  border-color: var(--chart-line);
+  background: var(--chart-line);
+  color: light-dark(#fff, #261905);
+}
+.timeline-chapters .timeline-point:not(.has-gate, .has-karuak) .timeline-dot::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.timeline-chapters .timeline-point.is-done:not(.has-gate, .has-karuak) .timeline-dot::before {
+  width: 9px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  border-radius: 0;
+  background: transparent;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.timeline-chapters .timeline-point:is(.has-gate, .has-karuak) .timeline-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+}
+.timeline-chapters .timeline-point.has-gate .timeline-dot {
+  width: var(--emblem);
+  height: var(--emblem);
+  top: calc(50% - 12px);
+}
+.chapter-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 2px #100a0866);
+}
+.has-gate .chapter-karuak {
+  position: absolute;
+  width: 25px;
+  height: 25px;
+  bottom: -5px;
+  right: -1px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #351424;
+}
+.chapter-pass-label {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-color);
+}
+.timeline-chapters .timeline-point.is-next .timeline-dot {
+  box-shadow: 0 0 0 calc(var(--halo) - 2px) var(--table-bg), 0 0 0 var(--halo) var(--pending);
+}
+.timeline-chapters .timeline-point.is-next .timeline-dot::after {
+  content: "";
+  position: absolute;
+  inset: calc(0px - var(--halo));
+  pointer-events: none;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: var(--chart-line);
+}
+.timeline-chapters .timeline-point.has-gate { z-index: 2; }
+.timeline-chapters .timeline-point:is(:focus-visible,[aria-describedby]) { z-index: 3; }
+.timeline-chapters .timeline-point:is(:focus-visible,[aria-describedby]) .timeline-dot {
+  outline: 2px solid var(--text-color);
+  outline-offset: 2px;
+}
+@media (min-width: 1400px) {
+  .timeline-chapters .timeline-track { --space: 48px; --emblem: 58px; --halo: 7px; }
+}
+.timeline-tooltip {
+  position: fixed;
+  z-index: 9999;
+  width: min(335px, calc(100vw - 20px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: 10px;
+  border: 1px solid #465d72;
+  background: linear-gradient(120deg, #25394e, #182536);
+  color: #e6eef7;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .27);
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 13px 15px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-tooltip[hidden] { display: none; }
+.timeline-tooltip strong { display: block; font-size: 16px; color: #fff; margin-bottom: 8px; }
+.timeline-tooltip :is(p, em) { display: block; margin: 7px 0; color: #d3e2ef; font-style: normal; }
+.timeline-tooltip em { color: #ffda99; }
+.timeline-tooltip small {
+  display: block;
+  border-top: 1px solid #485c71;
+  padding-top: 9px;
+  margin-top: 10px;
+  color: #b6ccde;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-weight: 650;
+}
+.timeline-tip-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 5px; }
+.timeline-tip-line span:first-child { color: #c1d3e6; }
+.timeline-tip-line span:last-child { flex: none; max-width: 75%; text-align: right; }
+.timeline-tip-line.is-countdown span:last-child { font-weight: 600; color: #a4e7df; }
+@media (pointer: coarse), (max-width: 600px) {
+  .timeline-track { --space: 44px; }
+  .timeline-card { padding: 12px 10px 4px; }
+  .timeline-row { padding-top: 9px; }
+  .timeline-tooltip { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .player-crown,
-  .timeline-point.is-next .timeline-dot {
-    animation: none;
-  }
-}
-.timeline-label {
-  position: absolute;
-  left: 0;
-  width: 160px;
-  transform: translateX(-50%);
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.3;
-  color: var(--text-color);
-  opacity: 0.6;
-}
-.timeline-label-name {
-  font-weight: 600;
-}
-.timeline-label-date {
-  font-size: 11px;
-  opacity: 0.8;
-}
-.timeline-point.is-done .timeline-label,
-.timeline-point.is-next .timeline-label {
-  opacity: 1;
-}
-.timeline-point.tl-up .timeline-label {
-  bottom: 14px;
-}
-.timeline-point.tl-down .timeline-label {
-  top: 14px;
+  .player-crown { animation: none; }
 }
 
-/* ---- Repeating-event timelines (inside the timeline box) ---- */
-.timeline-series {
-  border-top: 1px solid var(--table-border);
-  padding-top: 12px;
+/* Timeline controls share the existing authenticated settings dialog. */
+#settings-pages:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 3px; }
+#settings-pages:has(#settings-dkp-tab[hidden]) { grid-template-columns: 1fr; }
+#dashboard-settings:has(#settings-timeline:not([hidden])) {
+  width: min(660px, calc(100% - 24px));
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.timeline-track-series {
-  margin: 26px 0 44px;
-}
-.timeline-point-num .timeline-dot {
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: default;
-}
-.timeline-point-num .timeline-dot span {
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--text-color);
-}
-.timeline-point-num.is-done .timeline-dot span {
-  color: #fff;
-}
-.timeline-end {
-  position: absolute;
-  top: 24px;
-  width: 170px;
-  font-size: 11px;
-  color: var(--text-color);
-  opacity: 0.7;
-  white-space: nowrap;
-}
-.tl-end-start {
-  left: 0;
-  transform: translateX(-30%);
-  text-align: left;
-}
-.tl-end-last {
-  right: 0;
-  transform: translateX(30%);
-  text-align: right;
+#dashboard-settings #settings-timeline { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#settings-timeline [hidden], #settings-pages [hidden], #timeline[hidden] { display: none !important; }
+.season-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+#settings-timeline label, .tl-time strong { font-size: .86rem; font-weight: 600; min-width: 0; }
+#settings-timeline .file { box-sizing: border-box; max-width: 100%; margin: 4px 0 0; min-height: 38px; font-size: .89rem; color: var(--text-color); background: var(--table-bg); font-variant-numeric: tabular-nums; }
+#settings-timeline select { padding-right: 5px; }
+.tl-duration { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 7px; }
+.tl-time, .tl-duration, .tl-slot { min-width: 0; }
+.tl-time small, .tl-start { display: block; margin-top: 5px; }
+.tl-note, .tl-time small, #tl-preview .settings-heading span { font-size: .81rem; opacity: .84; }
+#tl-error { color: var(--diff-negative-text); font-size: .87rem; }
+#tl-milestones { display: flex; flex-direction: column; }
+#tl-preview { padding-top: 12px; border-top: 1px solid var(--table-border); }
+#tl-preview .tl-note { margin: 4px 0 10px; }
+.tl-slot { display: grid; grid-template-columns: minmax(0,1fr) minmax(225px, 42%) 64px; gap: 10px; align-items: center; padding: 5px 0; }
+.tl-slot + .tl-slot { border-top: 1px solid var(--nav-border); }
+#settings-timeline .tl-slot label { font-weight: 450; overflow-wrap: anywhere; }
+#settings-timeline .tl-slot .file { margin: 0; min-height: 34px; padding: 5px 7px; }
+#settings-timeline .tl-slot.tl-pinned .file { border-color: var(--chart-line); }
+#settings-timeline .tl-slot button { justify-content: center; padding: 6px; font-size: .81rem; }
+#tl-repeats details { border-top: 1px solid var(--table-border); margin-top: 6px; }
+#tl-repeats summary { padding: 10px 0; cursor: pointer; font-size: .86rem; font-weight: 600; }
+.tl-footer { position: sticky; bottom: -20px; padding: 12px 0; background: var(--table-bg); border-top: 1px solid var(--table-border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#settings-timeline .primary { margin: 0; width: auto; }
+@media (max-width: 560px) {
+  #dashboard-settings:has(#settings-timeline:not([hidden])) { padding: 14px; }
+  .season-pair { grid-template-columns: minmax(0, 1fr); }
+  .tl-slot { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 7px; }
+  .tl-slot label { grid-column: 1/-1; }
+  .tl-slot:not(.tl-pinned) input:valid { grid-column: 1/-1; }
+  .tl-footer { bottom: -14px; }
+  #settings-pages:not([hidden]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #settings-pages button { padding: 7px 3px; overflow-wrap: anywhere; }
+  #settings-timeline .file { font-size: 16px; }
 }
 
+@media (max-width: 380px) {
+  #tl-preview .tl-slot input { grid-column: 1/-1; }
+  .tl-slot.tl-pinned label { grid-column: 1; }
+  .tl-slot.tl-pinned button { grid-column: 2; grid-row: 1; }
+  #settings-account { flex-wrap: wrap; }
+  #settings-user { overflow-wrap: anywhere; }
+}
+
+/* Template library and draft rules */
+.tl-version-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.tl-paper {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--table-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--chart-line) 4%, var(--table-bg));
+}
+.tl-paper summary { cursor: pointer; font-size: .95rem; font-weight: 650; }
+.tl-paper .tl-note, #tl-rule-error { margin: 10px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
+.tl-paper label { display: block; margin-top: 10px; }
+.tl-three { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.tl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.tl-paper .tl-actions { margin-top: 14px; }
+#settings-timeline .shared-style-btn, #settings-timeline .primary {
+  white-space: normal; font-size: .85rem; padding: 9px 12px; justify-content: center;
+}
+#settings-timeline .tl-slot button { padding: 6px; }
+#settings-timeline :is(#tl-delete,#tl-remove,#tl-rule-error,.tl-warning) { color: var(--diff-negative-text); }
+#tl-default {
+  display: inline-flex; gap: 9px; align-items: center; text-align: left;
+  background: transparent; padding: 4px 0; border: 0; color: var(--text-color);
+  cursor: pointer; font-size: .87rem; margin-top: 10px;
+}
+#tl-default span {
+  position: relative; flex: none; width: 35px; height: 20px; border-radius: 99px;
+  background: #687281;
+}
+#tl-default span::after {
+  content: ""; position: absolute; width: 14px; height: 14px; top: 3px; left: 3px;
+  border-radius: 50%; background: white;
+}
+#tl-default[aria-checked=true] span { background: var(--chart-line); }
+#tl-default[aria-checked=true] span::after { left: 18px; }
+#tl-library .settings-heading h3 { margin: 0; }
+#tl-library-status { opacity: 1; }
+#settings-timeline .tl-footer { z-index: 1; }
+#settings-timeline .tl-footer .tl-actions { margin-left: auto; }
+@media (max-width: 560px) {
+  .tl-paper { padding: 10px; }
+  .tl-version-row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  #settings-timeline .tl-footer .tl-actions { width: 100%; }
+  #settings-timeline .tl-actions button { flex: 1 1 110px; }
+  #settings-timeline .tl-footer button { padding: 8px; }
+  .tl-three { gap: 6px; }
+}
+
+#timeline .timeline-title,
+#timeline .timeline-status, #tl-repeats summary, .tl-time strong {
+  overflow-wrap: anywhere;
+}
+.tl-slot .tl-offset { display: block; font-size: .77rem; opacity: .8; }

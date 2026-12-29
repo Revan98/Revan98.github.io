@@ -19,6 +19,9 @@ const dashboardSettings = (() => {
   const vacationTab = document.getElementById("settings-vacation-tab");
   const vacationForm = document.getElementById("settings-vacations");
   const vacations = createVacationEditor(message);
+  const timelineTab = document.getElementById("settings-timeline-tab");
+  const timelineForm = document.getElementById("settings-timeline");
+  const timeline = createTimelineEditor(setBusy);
   let scoringDirty = false;
   let revisions = null;
   let byKvk = new Map();
@@ -70,7 +73,7 @@ const dashboardSettings = (() => {
   function setBusy(value) {
     busy = value;
     openButton.disabled = value;
-    for (const control of dialog.querySelectorAll("button, input, textarea")) {
+    for (const control of dialog.querySelectorAll("button, input, textarea, select")) {
       if (control !== closeButton) control.disabled = value;
     }
   }
@@ -80,6 +83,7 @@ const dashboardSettings = (() => {
     editor.setRanges([]);
     form.hidden = account.hidden = vacationForm.hidden = pages.hidden = true;
     vacations.reset();
+    timeline.reset();
     scoringDirty = false;
     login.hidden = false;
     password.value = "";
@@ -99,6 +103,14 @@ const dashboardSettings = (() => {
       document.getElementById("settings-user").textContent = supabaseUser().email;
       account.hidden = false;
       if (!isAdmin) return message("This account cannot change KvK settings.", true);
+      const timelineOnly = kvkContext.scoring !== "dashboard";
+      scoringTab.hidden = vacationTab.hidden = timelineOnly;
+      if (timelineOnly) {
+        pages.hidden = false;
+        await timeline.load();
+        if (dialog.open) showSection("timeline");
+        return;
+      }
       await load();
       if (!dialog.open) return;
       for (const key of fields) form.elements[key].value = get()[key];
@@ -112,7 +124,7 @@ const dashboardSettings = (() => {
         ? "Save and recalculate DKP" : "Save and freeze minimums";
       pages.hidden = false;
       scoringDirty = false;
-      showSection(false);
+      showSection("dkp");
     } catch (error) {
       if (!isAdmin) supabaseSignOut();
       if (!supabaseUser()) showLogin();
@@ -123,28 +135,67 @@ const dashboardSettings = (() => {
     }
   }
 
-  function showSection(vacation) {
-    form.hidden = vacation;
-    vacationForm.hidden = !vacation;
-    scoringTab.setAttribute("aria-pressed", String(!vacation));
-    vacationTab.setAttribute("aria-pressed", String(vacation));
+  function showSection(section) {
+    for (const [name, tab, panel] of [
+      ["dkp", scoringTab, form], ["vacation", vacationTab, vacationForm], ["timeline", timelineTab, timelineForm],
+    ]) {
+      panel.hidden = section !== name;
+      tab.setAttribute("aria-pressed", String(section === name));
+    }
     message("");
   }
+
+  timelineTab.addEventListener("click", async () => {
+    if (!isAdmin || busy) return;
+    setBusy(true);
+    message("Loading timeline…");
+    try {
+      await timeline.load();
+      if (dialog.open && isAdmin) showSection("timeline");
+    } catch (error) {
+      if (!supabaseUser()) showLogin();
+      message(error.message, true);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  timelineForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!isAdmin || busy || timelineForm.hidden) return;
+    setBusy(true);
+    message("Saving timeline…");
+    try {
+      if (!await timeline.save()) return message("");
+      if (scoringDirty) showSection("dkp");
+      else if (vacations.dirty()) showSection("vacation");
+      else dialog.close();
+      showToast("Timeline saved for KvK " + kvkContext.kvkNumber + ".", "success");
+    } catch (error) {
+      if (!supabaseUser() || /\((401|403)\)/.test(error.message)) {
+        supabaseSignOut();
+        showLogin();
+      }
+      message(error.message, true);
+    } finally {
+      setBusy(false);
+    }
+  });
 
   form.addEventListener("input", () => { scoringDirty = true; });
   ranges.addEventListener("click", event => {
     if (event.target.closest("button")) scoringDirty = true;
   });
   scoringTab.addEventListener("click", () => {
-    if (isAdmin && !busy) showSection(false);
+    if (isAdmin && !busy && kvkContext.scoring === "dashboard") showSection("dkp");
   });
   vacationTab.addEventListener("click", async () => {
-    if (!isAdmin || busy) return;
+    if (!isAdmin || busy || kvkContext.scoring !== "dashboard") return;
     setBusy(true);
     message("Loading vacation list…");
     try {
       await vacations.load();
-      if (dialog.open && isAdmin) showSection(true);
+      if (dialog.open && isAdmin) showSection("vacation");
     } catch (error) {
       if (!supabaseUser()) showLogin();
       message(error.message, true);
@@ -167,7 +218,8 @@ const dashboardSettings = (() => {
       } catch {
         return message("Vacation list saved. Reload the dashboard to see the changes.", true);
       }
-      if (scoringDirty) showSection(false);
+      if (scoringDirty) showSection("dkp");
+      else if (timeline.dirty()) showSection("timeline");
       else dialog.close();
       showToast(`Vacation list saved for KvK ${kvkContext.kvkNumber}. ${result.count} on vacation.`, "success");
     } catch (error) {
@@ -207,7 +259,7 @@ const dashboardSettings = (() => {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (busy || !isAdmin || form.hidden) return;
+    if (busy || !isAdmin || form.hidden || kvkContext.scoring !== "dashboard") return;
     const values = { kingdom: kvkContext.kd, kvk_number: kvkContext.kvkNumber };
     for (const key of fields) {
       const value = form.elements[key].valueAsNumber;
@@ -240,7 +292,8 @@ const dashboardSettings = (() => {
         return message("Settings saved. Reload the dashboard to see the new minimums.", true);
       }
       scoringDirty = false;
-      if (vacations.dirty()) showSection(true);
+      if (vacations.dirty()) showSection("vacation");
+      else if (timeline.dirty()) showSection("timeline");
       else dialog.close();
       showToast(firstSave ? "Minimums frozen. DKP is now visible." : "Settings saved. DKP recalculated.", "success");
     } catch (error) {
@@ -261,7 +314,7 @@ const dashboardSettings = (() => {
     checkAccess();
   });
   function canClose() {
-    return !busy && ((!vacations.dirty() && !scoringDirty) || confirm("Discard unsaved changes to this KvK?"));
+    return !busy && ((!vacations.dirty() && !scoringDirty && !timeline.dirty()) || confirm("Discard unsaved changes to this KvK?"));
   }
   closeButton.addEventListener("click", () => { if (canClose()) dialog.close(); });
   dialog.addEventListener("cancel", event => { if (!canClose()) event.preventDefault(); });
@@ -269,6 +322,7 @@ const dashboardSettings = (() => {
     isAdmin = false;
     editor.setRanges([]);
     vacations.reset();
+    timeline.reset();
     scoringDirty = false;
     login.hidden = account.hidden = form.hidden = vacationForm.hidden = pages.hidden = true;
     password.value = "";
@@ -288,4 +342,3 @@ const dashboardSettings = (() => {
 
   return { get, configured, load, start };
 })();
-

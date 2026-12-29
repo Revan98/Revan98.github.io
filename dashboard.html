@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/shared.css" />
     <link rel="stylesheet" href="css/govcards.css" />
     <link rel="stylesheet" href="css/grid.css" />
-    <link rel="stylesheet" href="css/dashboard.css" />
+    <link rel="stylesheet" href="css/dashboard.css?v=20261229" />
     <link rel="stylesheet" href="css/powerRanges.css" />
   </head>
   <body>
@@ -68,7 +68,90 @@
       <div id="settings-pages" role="group" aria-label="Settings section" hidden>
         <button type="button" id="settings-dkp-tab" aria-controls="settings-modifiers" aria-pressed="true">DKP scoring</button>
         <button type="button" id="settings-vacation-tab" aria-controls="settings-vacations" aria-pressed="false">Vacation list</button>
+        <button type="button" id="settings-timeline-tab" aria-controls="settings-timeline" aria-pressed="false">Timeline</button>
       </div>
+      <form id="settings-timeline" hidden novalidate>
+        <div class="season-pair">
+          <label>Scenario<select id="tl-scenario" class="file"></select></label>
+          <label>Variant<select id="tl-variant" class="file"></select></label>
+        </div>
+        <div class="tl-version-row" id="tl-version-row">
+          <label>Template version<select id="tl-version" class="file"></select></label>
+          <button id="tl-manage" type="button" class="shared-style-btn">Manage versions</button>
+        </div>
+        <section id="tl-library" class="tl-paper" hidden aria-label="Template library">
+          <div class="settings-heading"><h3>Template library</h3><button id="tl-dismiss" type="button" class="shared-style-btn">Close</button></div>
+          <p class="tl-note">Save reusable rules without changing a KvK. Pinned times become relative offsets so the version works with another opening date.</p>
+          <label>Version name<input id="tl-version-name" class="file" maxlength="72" placeholder="e.g. November 2025"></label>
+          <button type="button" id="tl-default" role="switch" aria-checked="false"><span></span>Default for future KvKs</button>
+          <div class="tl-actions">
+            <button id="tl-create" type="button" class="primary">Save as new template</button>
+            <button id="tl-replace" type="button" class="shared-style-btn">Update version</button>
+            <button id="tl-delete" type="button" class="shared-style-btn">Delete version</button>
+          </div>
+          <p class="tl-note" id="tl-library-status" role="status"></p>
+        </section>
+        <label id="tl-new-scenario-box" hidden>New scenario name<input id="tl-new-scenario" class="file" maxlength="80"></label>
+        <div class="season-pair">
+          <label>LK opening · UTC<input class="file" id="tl-opening" type="datetime-local" required></label>
+          <label id="tl-mode-field">Chronicle input
+            <select id="tl-mode" class="file">
+              <option value="duration">Time taken</option>
+              <option value="utc">Completed at (UTC)</option>
+            </select>
+          </label>
+        </div>
+        <div class="season-pair" id="tl-chronicles"></div>
+        <p id="tl-help" class="tl-note"></p>
+        <details id="tl-custom" class="tl-paper">
+          <summary>Customize timeline</summary>
+          <p class="tl-note">Count from LK opening, a chronicle or an earlier event. Pinned times stay fixed until you reset them.</p>
+          <div id="tl-pick-rule">
+            <label>Event<select id="tl-rule" class="file"></select></label>
+            <div class="tl-actions">
+              <button id="tl-edit" type="button" class="shared-style-btn">Edit event</button><button id="tl-add" type="button" class="shared-style-btn">Add event</button><button id="tl-phases" type="button" class="shared-style-btn">Chronicle rules</button>
+            </div>
+          </div>
+          <div id="tl-edit-panel" hidden>
+            <label>Event name<input id="tl-rule-name" class="file" maxlength="80"></label>
+            <div id="tl-rule-timing">
+              <label>Count from<select id="tl-after" class="file"></select></label>
+              <div class="tl-three"><label>Days<input class="file" id="tl-offset-d" type="number" min="0" max="999" step="1" value="0" required></label><label>Hours<input class="file" id="tl-offset-h" type="number" min="0" max="23" step="1" value="0" required></label><label>Minutes<input class="file" id="tl-offset-m" type="number" min="0" max="59" step="1" value="0" required></label></div>
+              <label>Repetition<select id="tl-kind" class="file"><option value="once">Once</option><option value="repeat">Recurring event</option></select></label>
+              <div id="tl-recurring" hidden>
+                <label>Track name<input id="tl-track-name" class="file" maxlength="80"></label>
+                <div class="season-pair"><label>Repeat every (hours)<input class="file" id="tl-interval" type="number" min="1" max="8760" step="1" value="40" required></label><label>Occurrences<input class="file" id="tl-count" type="number" min="2" max="100" step="1" value="2" required></label></div>
+              </div>
+            </div>
+            <p class="tl-note" id="tl-linked" hidden>This is a linked occurrence. Edit the first event to change the interval. Removing its milestone keeps the occurrence on the repeating track.</p>
+          </div>
+          <div id="tl-phase-panel" hidden>
+            <label>Adjustable chronicles<select class="file" id="tl-dependencies">
+              <option value="none">Fixed schedule</option><option value="fort">Forts only</option><option value="both">Forts and flags</option>
+            </select></label>
+            <label id="tl-fort-name-box">Fort chronicle name<input id="tl-fort-name" class="file" maxlength="80"></label>
+            <div id="tl-flag-delay" hidden>
+              <label>Flag chapter starts<select class="file" id="tl-flag-base"><option value="known">After forts finish</option><option value="manual">Enter start in UTC for each KvK</option></select></label>
+              <div id="tl-delay-box"><div class="tl-three"><label>Days<input class="file" id="tl-delay-d" type="number" min="0" max="999" step="1" value="0" required></label><label>Hours<input class="file" id="tl-delay-h" type="number" min="0" max="23" step="1" value="0" required></label><label>Minutes<input class="file" id="tl-delay-m" type="number" min="0" max="59" step="1" value="0" required></label></div></div>
+            </div>
+          </div>
+          <div id="tl-rule-actions" class="tl-actions" hidden>
+            <button id="tl-apply" type="button" class="primary">Apply changes</button><button id="tl-cancel" type="button" class="shared-style-btn">Cancel</button><button id="tl-remove" type="button" class="shared-style-btn">Remove event</button>
+          </div>
+          <p id="tl-rule-error" role="alert" hidden></p>
+        </details>
+        <div id="tl-preview">
+          <div class="settings-heading"><h3>Schedule preview</h3><span>UTC</span></div>
+          <p class="tl-note">Edit a date to pin its UTC time. Reset clears the pin and any version offset for that date.</p>
+          <div id="tl-milestones"></div>
+          <div id="tl-repeats"></div>
+        </div>
+        <p id="tl-error" role="alert" hidden></p>
+        <div class="tl-footer">
+          <span id="tl-summary" class="tl-note" role="status"></span>
+          <div class="tl-actions"><button id="tl-save-copy" type="button" class="shared-style-btn">Save as new template</button><button type="submit" class="primary" id="tl-save">Save for this KvK</button></div>
+        </div>
+      </form>
       <form id="settings-vacations" hidden>
         <p class="vac-help">Saving applies to all snapshots in this KvK, including future imports. Selected governors appear on the bot’s vacation list and are excluded from rankings and farm totals.</p>
         <div>
@@ -179,7 +262,7 @@
           </div>
 
           <p id="scoring-pending" hidden>DKP is pending. A KvK admin can open settings to save multipliers and power ranges.</p>
-          <section id="timeline" aria-label="Event timeline"></section>
+          <section hidden id="timeline" aria-label="Event timeline"></section>
 
           <div id="loading-spinner" class="loading-spinner">
             <div class="spinner"></div>
@@ -241,11 +324,14 @@
     <script src="js/govCards.js"></script>
     <script src="js/equipView.js"></script>
     <script src="js/govModal.js"></script>
-    <script src="js/timeline.js"></script>
+    <script src="js/timelineCalculations.js?v=20261229"></script>
+    <script src="js/timeline.js?v=20261229"></script>
+    <script src="js/timelineTemplates.js?v=20261229"></script>
+    <script src="js/timelineRuleEditor.js?v=20261229"></script>
+    <script src="js/timelineSettings.js?v=20261229"></script>
     <script src="js/powerRanges.js"></script>
     <script src="js/dashboardVacations.js"></script>
-    <script src="js/dashboardSettings.js"></script>
+    <script src="js/dashboardSettings.js?v=20261229"></script>
     <script src="js/dashboard.js"></script>
   </body>
 </html>
-

@@ -676,6 +676,7 @@ async function initDashboard() {
     document.title = title + " · DKP stats";
     document.getElementById("dashboard-title").textContent = title;
 
+    initTimeline();
     if (kvkContext.scoring === "fixed") {
       // Kingdom 2552 uses its imported minimums and a fixed score formula.
       const modifiers = { t4: 5, t5: 10, deads: 15 };
@@ -687,14 +688,15 @@ async function initDashboard() {
       renderDashboard(rows, true, null);
       renderTotals(rows);
     } else {
-      initTimeline();
       await dashboardSettings.load();
       dashboardInputs = await loadDashboardInputs();
       await recalculateDashboard();
       renderTotals(dashboardInputs);
       dashboardSettings.start(recalculateDashboard);
-      document.getElementById("dashboard-settings-button").hidden = false;
     }
+    const settingsButton = document.getElementById("dashboard-settings-button");
+    settingsButton.disabled = false;
+    settingsButton.hidden = false;
 
     requestAnimationFrame(() =>
       document.getElementById("gridWrapper").classList.add("visible"),
