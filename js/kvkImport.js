@@ -10,10 +10,17 @@ const dashboardLink = document.getElementById("kvk-dashboard-link");
 
 let importing = false;
 
+function importHeader(header) {
+  const name = String(header ?? "").trim();
+  if (/^power[ _]*diff$/i.test(name)) return "Power diff";
+  if (/^healed$/i.test(name)) return "Healed";
+  return /^acclaim$/i.test(name) ? "Acclaim" : name;
+}
+
 function headerMap(headers) {
   const rowsByKey = {};
   headers.forEach((header, index) => {
-    const key = String(header ?? "").trim();
+    const key = importHeader(header);
     if (key) rowsByKey[key] = index;
   });
   return rowsByKey;
@@ -36,6 +43,18 @@ function normalizeImportDate(sheetName) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === isoDate ? isoDate : null;
 }
 
+function optionalStat(row, headers, name, id, sheet) {
+  const raw = importToText(rowValue(row, headers, name, null), null);
+  if (raw === null) return null;
+  const value = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw)
+    ? Number(raw.replaceAll(",", "")) : NaN;
+  if (!Number.isSafeInteger(value) || (name === "Power" && value < 0)) {
+    const where = sheet ? ` on sheet "${sheet}"` : "";
+    throw new Error(`Invalid ${name} for ID ${id}${where}.`);
+  }
+  return value;
+}
+
 function toStatRow(row, headers) {
   const id = importToInt(rowValue(row, headers, "ID"));
   if (!id) return null;
@@ -50,7 +69,7 @@ function toStatRow(row, headers) {
     t4: importToInt(rowValue(row, headers, "T4 Kills")),
     t5: importToInt(rowValue(row, headers, "T5 Kills")),
     deads: importToInt(rowValue(row, headers, "Deads")),
-    powerDiff: importToInt(rowValue(row, headers, "Power diff")),
+    powerDiff: optionalStat(row, headers, "Power diff", id),
     kpDiff: importToInt(rowValue(row, headers, "KP gained")),
     t4Diff: importToInt(rowValue(row, headers, "T4 gained")),
     t5Diff: importToInt(rowValue(row, headers, "T5 gained")),
@@ -63,7 +82,8 @@ function toStatRow(row, headers) {
     sumDkpPercent: importToFloat(rowValue(row, headers, "Sum DKP%", dkpPercent)),
     vacation: importToText(rowValue(row, headers, "Vacation", "NO"), "NO"),
     status: importToText(rowValue(row, headers, "Status", "OK"), "OK"),
-    acclaim: importToInt(rowValue(row, headers, "Acclaim")),
+    acclaim: optionalStat(row, headers, "Acclaim", id),
+    healed: optionalStat(row, headers, "Healed", id),
   };
 }
 
@@ -72,16 +92,7 @@ function dashboardStatRow(row, headers, sheet) {
   const cell = (name) => importToText(rowValue(row, headers, name, null), null);
   const id = importToInt(cell("ID"));
   if (!id) return null;
-  const integer = (name) => {
-    const raw = cell(name);
-    if (raw === null) return null;
-    const value = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw)
-      ? Number(raw.replaceAll(",", "")) : NaN;
-    if (!Number.isSafeInteger(value) || (name === "Power" && value < 0)) {
-      throw new Error(`Invalid ${name} for ID ${id} on sheet "${sheet}".`);
-    }
-    return value;
-  };
+  const integer = (name) => optionalStat(row, headers, name, id, sheet);
   const ratio = (name) => {
     const raw = cell(name);
     if (raw === null) return null;
@@ -96,7 +107,7 @@ function dashboardStatRow(row, headers, sheet) {
     t4Diff: integer("T4 gained"), t5Diff: integer("T5 gained"), deadsDiff: integer("Deads gained"),
     minDkp: integer("Min DKP"), dkp: integer("DKP"), dkpPercent: ratio("DKP%"),
     sumMinDkp: integer("Sum Min DKP"), sumDkp: integer("Sum DKP"), sumDkpPercent: ratio("Sum DKP%"),
-    vacation: cell("Vacation"), status: cell("Status"), acclaim: integer("Acclaim"),
+    vacation: cell("Vacation"), status: cell("Status"), acclaim: integer("Acclaim"), healed: integer("Healed"),
   };
 }
 
@@ -109,10 +120,11 @@ function lilithReportInfo(fileName) {
 
 // Lilith reports contain gains for the selected period, even under "Total Kill Points".
 function lilithRows(raw) {
-  const labels = (raw[0] || []).map((s) => String(s).trim().toLowerCase());
+  const labels = (raw[0] || []).map((s) => importHeader(s).toLowerCase());
   const fields = {
     governor_id: "Character ID", name: "Username", power: "Power", kp_diff: "Total Kill Points",
     t4_diff: "T4 Kills", t5_diff: "T5 Kills", dead_t4: "T4 Deaths", dead_t5: "T5 Deaths",
+    power_diff: "Power diff", acclaim: "Acclaim", healed: "Healed",
     max_power: "Highest Power", collect: "Resources Gathered", help: "Alliance Helps",
     t1: "T1 Kills", t2: "T2 Kills", t3: "T3 Kills",
     dead_t1: "T1 Deaths", dead_t2: "T2 Deaths", dead_t3: "T3 Deaths",
@@ -138,7 +150,8 @@ function lilithRows(raw) {
         member.name = cell;
         continue;
       }
-      const value = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(cell) ? Number(cell.replaceAll(",", "")) : NaN;
+      const unsigned = key === "power_diff" || key === "healed" ? cell.replace(/^-/, "") : cell;
+      const value = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(unsigned) ? Number(cell.replaceAll(",", "")) : NaN;
       if (!Number.isSafeInteger(value) || (key === "governor_id" && !value)) {
         throw new Error(`Invalid or missing ${label} in row ${i + 1}.`);
       }

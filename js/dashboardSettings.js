@@ -164,13 +164,15 @@ const dashboardSettings = (() => {
     event.preventDefault();
     if (!isAdmin || busy || timelineForm.hidden) return;
     setBusy(true);
-    message("Saving timeline…");
+    message(timeline.isPreview() ? "Preparing local preview…" : "Saving timeline…");
     try {
-      if (!await timeline.save()) return message("");
+      const result = await timeline.save();
+      if (!result) return message("");
       if (scoringDirty) showSection("dkp");
       else if (vacations.dirty()) showSection("vacation");
       else dialog.close();
-      showToast("Timeline saved for KvK " + kvkContext.kvkNumber + ".", "success");
+      showToast(result === "preview" ? "Local preview applied until reload." :
+        "Timeline saved for KvK " + kvkContext.kvkNumber + ".", "success");
     } catch (error) {
       if (!supabaseUser() || /\((401|403)\)/.test(error.message)) {
         supabaseSignOut();

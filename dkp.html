@@ -60,6 +60,15 @@
       <div class="container">
         <section class="card">
           <h2>Settings</h2>
+          <label class="dkp-toggle">
+            <input id="calculate-dkp" type="checkbox" role="switch" checked
+              aria-controls="dkp-scoring-settings" aria-describedby="dkp-mode-help" autocomplete="off" />
+            <span class="toggle-slider" aria-hidden="true"></span>
+            Calculate DKP locally
+          </label>
+          <p id="dkp-mode-help">
+            Turn this off to export gains without DKP columns. The dashboard calculates DKP after import.
+          </p>
           <div class="put-in-row">
             <button id="export-settings" class="primary">
               <svg
@@ -113,54 +122,56 @@
               Clear all saved Min DKP
             </button>
             <div class="muted" style="margin-left: 10px">
-              Export/import includes multipliers, power ranges, vacation list
-              and min_dkp.
+              Settings files include multipliers, power ranges, the vacation list
+              and saved minimums.
             </div>
           </div>
         </section>
 
-        <section class="card">
-          <h2>Multipliers</h2>
-          <div class="put-in-row">
-            <label
-              >T4: <input id="t4" class="file" type="number" step="0.01"
-            /></label>
-            <label
-              >T5: <input id="t5" class="file" type="number" step="0.01"
-            /></label>
-            <label
-              >Deads: <input id="deads" class="file" type="number" step="0.01"
-            /></label>
-            <button id="save-multipliers" class="primary">Save</button>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2>Power Ranges (Min → Max optional → %)</h2>
-          <div id="power-ranges-wrap">
-            <div id="power-table"></div>
-
+        <div id="dkp-scoring-settings">
+          <section class="card">
+            <h2>Multipliers</h2>
             <div class="put-in-row">
-              <input
-                id="pr-min"
-                class="file"
-                placeholder="Min power (integer)"
-              />
-              <input
-                id="pr-max"
-                class="file"
-                placeholder="Max power (optional)"
-              />
-              <input
-                id="pr-percent"
-                class="file"
-                placeholder="Percentage (e.g. 0.6)"
-              />
-              <button id="pr-add" class="primary">Add / Update</button>
-              <button id="pr-save" class="primary">Save ranges</button>
+              <label
+                >T4: <input id="t4" class="file" type="number" step="0.01"
+              /></label>
+              <label
+                >T5: <input id="t5" class="file" type="number" step="0.01"
+              /></label>
+              <label
+                >Deads: <input id="deads" class="file" type="number" step="0.01"
+              /></label>
+              <button id="save-multipliers" class="primary">Save</button>
             </div>
-          </div>
-        </section>
+          </section>
+
+          <section class="card">
+            <h2>Power Ranges (Min → Max optional → %)</h2>
+            <div id="power-ranges-wrap">
+              <div id="power-table"></div>
+
+              <div class="put-in-row">
+                <input
+                  id="pr-min"
+                  class="file"
+                  placeholder="Min power (integer)"
+                />
+                <input
+                  id="pr-max"
+                  class="file"
+                  placeholder="Max power (optional)"
+                />
+                <input
+                  id="pr-percent"
+                  class="file"
+                  placeholder="Percentage (e.g. 0.6)"
+                />
+                <button id="pr-add" class="primary">Add / Update</button>
+                <button id="pr-save" class="primary">Save ranges</button>
+              </div>
+            </div>
+          </section>
+        </div>
 
         <section class="card">
           <h2>Vacation List</h2>
@@ -181,8 +192,14 @@
           <h2>Input Scans</h2>
           <p>Use cumulative totals. Gains are calculated by subtracting the first scan from the latest.</p>
           <p>
-            Header names supported: ID, Name, Power, Killpoints, Deads, T4
-            Kills, T5 Kills, CH
+            Both scans must have a worksheet named exactly <strong>Governors</strong>.
+            Only that sheet is read. Include Governor ID
+            (or ID), Name, Power, Kill Points, Deads, T4 Kills, T5 Kills and CH.
+            Only CH25 governors count by default.
+          </p>
+          <p>
+            If both scans include Healed Troops, the Healed column shows the gain.
+            Healing does not affect DKP.
           </p>
 
           <div class="file-col">
@@ -202,7 +219,7 @@
             <label class="dkp-toggle">
               <input id="ignore-ch" type="checkbox" role="switch" />
               <span class="toggle-slider" aria-hidden="true"></span>
-              Ignore CH &lt; 25 filter
+              Ignore CH25 filter
             </label>
           </div>
 
@@ -303,6 +320,6 @@
     <script src="js/supabase.js"></script>
     <script src="js/siteTable.js"></script>
     <script src="js/exportUtils.js"></script>
-    <script src="js/dkp.js"></script>
+    <script src="js/dkp.js?v=20261231c"></script>
   </body>
 </html>

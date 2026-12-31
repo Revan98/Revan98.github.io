@@ -114,7 +114,7 @@ function createTimelineEditor(setBusy) {
   }
 
   const version = get("version"), library = get("library"), status = get("library-status");
-  let records = [], selected = "", customCode = null;
+  let records = [], workbooks = [], selected = "", customCode = null;
   const rules = createTimelineRuleEditor(get, () => ({template, overrides}), (next, pins, index) => {
     template = next;
     overrides = pins;
@@ -124,6 +124,9 @@ function createTimelineEditor(setBusy) {
   const selectedRow = () => records.find(r => r.id === selected);
   const sameFamily = (a,b) => a && b && a.code === b.code && a.variant === b.variant;
   const chosenDefault = t => records.find(row => row.is_default && sameFamily(row.definition,t));
+  const workbookFor = t => workbooks.find(row => sameFamily(row.definition,t));
+  const preferred = t => workbookFor(t) ?? chosenDefault(t);
+  const versions = () => timelineTemplates.index([...workbooks, ...records]);
   const tag = row => "v" + row.version + " · " + row.label + (row.is_default ? " (default)" : "");
 
   function scenarioChoices() {
@@ -149,28 +152,36 @@ function createTimelineEditor(setBusy) {
       const t = saved.template;
       version.add(new Option("Saved for this KvK · " + (t.libraryLabel || "v" + t.version), "saved"));
     }
+    const test = workbookFor(template);
+    if (test) version.add(new Option("Workbook · local preview", test.id));
     for (const row of records.filter(row => sameFamily(row.definition,template)))
       version.add(new Option(tag(row),row.id));
     if (selected === "draft") version.add(new Option("Unsaved copy", "draft"));
     version.add(new Option("Start from scratch", "blank"));
     version.value = selected;
-    get("version-row").hidden = get("custom").hidden = get("save-copy").hidden = false;
+    get("version-row").hidden = get("custom").hidden = false;
+    get("save-copy").hidden = get("manage").hidden = Boolean(template.workbook);
   }
 
   function configure(choice, row) {
     selected = choice;
     const restore = choice === "saved";
     const source = restore ? saved.template : row.definition;
+    const leavingPreview = template?.workbook && !source.workbook;
     template = structuredClone(timelineTemplates.check(source));
-    if (row?.id) {
+    if (row?.id && !template.workbook) {
       template.libraryLabel = "v" + row.version + " · " + row.label;
       template.libraryId = row.id;
     }
     overrides = restore ? {...saved.overrides} : {};
     if (restore) opening.value = fieldTime(Date.parse(saved.lk_opening));
     mode.value = "duration";
-    if (restore || !template.fort) fields.fort.setDuration(restore ? saved.fort_minutes : null);
-    if (restore || !template.flags) fields.flag.setDuration(restore ? saved.flag_minutes : null);
+    if (restore || !template.fort || leavingPreview) fields.fort.setDuration(restore ? saved.fort_minutes : null);
+    if (restore || !template.flags || leavingPreview) fields.flag.setDuration(restore ? saved.flag_minutes : null);
+    if (row?.sample) {
+      if (template.fort) fields.fort.setDuration(row.sample.fort);
+      if (template.flags) fields.flag.setDuration(row.sample.flags);
+    }
     fields.flag.start.value = restore && saved.flag_started_at ? fieldTime(Date.parse(saved.flag_started_at)) : "";
     get("custom").open = false;
     library.hidden = true;
@@ -186,8 +197,11 @@ function createTimelineEditor(setBusy) {
     fort.box.querySelector("strong").textContent = template.fort || "";
     flag.box.querySelector("strong").textContent = template.extraFlagOffset
       ? "Siege the Land · extra time" : "Siege the Land (200 Flags)";
+    const local = Boolean(template.workbook);
+    get("save").textContent = local ? "Preview on dashboard" : "Save for this KvK";
     const help = [];
-    if (template.workbook === "calendar") help.push("This version shows timed unlocks without chapter descriptions.");
+    if (local) help.push("This local preview lasts until reload. Saved timelines and the library stay unchanged.");
+    if (template.workbook === "calendar") help.push("This workbook lists unlocks without chapter descriptions.");
     if (!template.fort) help.push("This version uses fixed opening times.");
     if (template.extraFlagOffset) help.push("The calendar includes a 48-hour flag chapter. Enter only the additional delay, or 0 h 0 m for none.");
     if (template.flags && template.flagStartHours == null) help.push("In UTC mode, enter both the flag start and finish.");
@@ -209,7 +223,7 @@ function createTimelineEditor(setBusy) {
     const fort = fields.fort.read(start);
     const manual = template.flags && template.flagStartHours == null;
     const flagBase = flagStart(template, start, fort, utc(fields.flag.start.value));
-    // In these two scenarios flags have a base duration plus a configurable delay.
+    // These workbooks add the entered delay after an existing 48-hour chapter.
     const included = template.workbook && template.extraFlagOffset ? 48 * 60 * minute : 0;
     const flag = fields.flag.read(flagBase + included);
     try {
@@ -219,7 +233,8 @@ function createTimelineEditor(setBusy) {
         lk_opening: iso(start), fort_minutes: fort, flag_minutes: flag,
         flag_started_at: manual && Number.isFinite(flagBase) ? iso(flagBase) : null,
       };
-      const {schedule, slots, problem} = calculate(template, inputs, overrides);
+      const compute = template.workbook ? timelineWorkbooks.calculate : calculate;
+      const {schedule, slots, problem} = compute(template, inputs, overrides);
       showPreview = true;
       // Preserve focus while editing. CSS orders the preview by the actual UTC date.
       const ordered = [...slots.values()].sort((a, b) => a.time - b.time);
@@ -288,7 +303,7 @@ function createTimelineEditor(setBusy) {
                (el !== version && code === saved?.scenario && (!group || saved.variant === variantKey || el === scenario))) {
       configure("saved");
     } else {
-      const row = el === version ? records.find(r => r.id === version.value) : chosenDefault(base);
+      const row = el === version ? [...workbooks, ...records].find(r => r.id === version.value) : preferred(base);
       configure(row.id, row);
     }
     dirty = selected !== "saved";
@@ -309,7 +324,7 @@ function createTimelineEditor(setBusy) {
   const toggle = get("default");
   toggle.addEventListener("click", () => toggle.setAttribute("aria-checked", String(toggle.getAttribute("aria-checked") !== "true")));
   function manage(copy) {
-    if (!template) return;
+    if (!template || template.workbook) return;
     const row = selectedRow();
     library.hidden = false;
     get("version-name").value = copy ? "" : row?.label ?? "";
@@ -333,7 +348,7 @@ function createTimelineEditor(setBusy) {
     const promote = toggle.getAttribute("aria-checked") === "true";
     status.classList.remove("tl-warning");
     try {
-      if (!template || !loaded || (action !== "create" && !row)) return;
+      if (!template || template.workbook || !loaded || (action !== "create" && !row)) return;
       if (rules.pending()) throw Error("Apply or cancel the pending rule changes first.");
       let definition = null;
       if (action !== "delete") {
@@ -368,7 +383,7 @@ function createTimelineEditor(setBusy) {
         template.libraryId = result.id;
         overrides = {};
       }
-      catalog = timelineTemplates.index(records);
+      catalog = versions();
       scenarioChoices();
       selectors();
       if (action !== "delete") renderDraft();
@@ -389,13 +404,23 @@ function createTimelineEditor(setBusy) {
   async function load() {
     if (loaded) return;
     const [libraryRows, record] = await Promise.all([timelineTemplates.list(), readKvkTimeline(true)]);
+    // The test templates are opt-in for already saved KvKs and are never library records.
+    workbooks = [];
+    if (isLocalTimelineHost()) {
+      try {
+        if (typeof timelineWorkbooks === "undefined") await loadTimelineFile("js/timelineWorkbooks.local.js");
+        workbooks = timelineWorkbooks.list().map(row => ({...row, is_default:true}));
+      } catch (e) {
+        console.warn("Local workbook previews unavailable.", e);
+      }
+    }
     records = libraryRows;
-    catalog = timelineTemplates.index(records);
+    catalog = versions();
     saved = record;
     scenarioChoices();
     get("chronicles").replaceChildren();
     fields = {fort:timeFields("fort", 2, 24), flag:timeFields("flag", 0, 48)};
-    const row = !saved && chosenDefault(suggest(catalog, kvkContext.kvkName));
+    const row = !saved && preferred(suggest(catalog, kvkContext.kvkName));
     opening.value = "";
     get("new-scenario-box").hidden = library.hidden = true;
     if (saved) configure("saved");
@@ -416,6 +441,11 @@ function createTimelineEditor(setBusy) {
     if (!loaded || !template) throw Error("Choose a timeline scenario.");
     ready();
     if (!draft) throw Error(error.textContent || "Check the timeline inputs.");
+    if (template.workbook) {
+      displayKvkTimeline(draft.schedule);
+      dirty = false;
+      return "preview";
+    }
     if (saved && selected !== "saved"
         && !confirm("Replace the saved timeline for this KvK with the selected template?")) return false;
     const id = kvkContext.kvkId;
@@ -440,6 +470,9 @@ function createTimelineEditor(setBusy) {
   function reset() {
     rules.reset();
     records = [];
+    workbooks = [];
+    get("save").textContent = "Save for this KvK";
+    get("manage").hidden = false;
     customCode = null;
     selected = "";
     loaded = dirty = false;
@@ -447,5 +480,5 @@ function createTimelineEditor(setBusy) {
     rows.clear();
     form.hidden = true;
   }
-  return {load, save, reset, dirty:() => dirty || rules.pending()};
+  return {load, save, reset, isPreview:() => Boolean(template?.workbook), dirty:() => dirty || rules.pending()};
 }

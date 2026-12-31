@@ -37,6 +37,7 @@ const kvkContext = {
   kvkId: null,
   kvkNumber: null,
   kvkName: null,
+  showHealed: false,
   lastSnapshotId: null,
   snapshotDates: [],
 };
@@ -61,6 +62,7 @@ async function loadKvkContext(kingdomId, kvkNumber) {
     kvkId: context.kvk.id,
     kvkNumber: context.kvk.kvkNumber,
     kvkName: context.kvk.name,
+    showHealed: context.kvk.showHealed === true,
     lastSnapshotId: last.id,
     snapshotDates: context.snapshots.map((snapshot) => snapshot.date),
   });
@@ -71,7 +73,7 @@ async function loadKvkContext(kingdomId, kvkNumber) {
 async function loadImportedScores() {
   const fields = [
     "id:governor_id", "governor_names(name)", "killPointsDiff:kp_diff", "powerDiff:power_diff",
-    "t4Diff:t4_diff", "t5Diff:t5_diff", "deadsDiff:deads_diff", "vacation", "status",
+    "t4Diff:t4_diff", "t5Diff:t5_diff", "deadsDiff:deads_diff", "acclaim", ...(kvkContext.showHealed ? ["healed"] : []), "vacation", "status",
     "minDkp:min_dkp", "dkp", "dkpPercent:dkp_percent", "sumMinDkp:sum_min_dkp",
     "sumDkp:sum_dkp", "sumDkpPercent:sum_dkp_percent",
   ];

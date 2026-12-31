@@ -79,63 +79,8 @@ const timelineRules = (() => {
     for (const s of series) {
       if (s.times.some((at, i) => i && at <= s.times[i-1])) problem = "Keep the " + s.name + " occurrences in chronological order.";
     }
-    const result = {schedule:{title, events, series}, slots, problem};
-    return template.workbook ? addChapters(template, inputs, result) : result;
+    return {schedule:{title, events, series}, slots, problem};
   }
-  // Reuse the editor's UTC calculation, including pinned dates, repeat edits and dependencies.
-  // A chapter's event marks its end. Child events are its unlocks, not extra chapters.
-  function addChapters(template, inputs, result) {
-    const {schedule, slots} = result;
-    const items = [];
-    if (template.workbook === "calendar") {
-      for (const event of schedule.events) {
-        const last = items.at(-1);
-        if (last && last.at === event.at) {
-          last.name += " / " + event.name;
-          last.markers.push(event.name);
-        } else items.push({...event, markers:[event.name]});
-      }
-    } else {
-      const byIndex = new Map();
-      for (const [i, event] of template.events.entries()) {
-        if (!i) continue;
-        const key = event.series == null ? "e" + i : "s" + event.series + "-" + event.occurrence;
-        const time = iso(slots.get(key).time);
-        if (event.objective) {
-          const at = items.at(-1)?.until ?? inputs.lk_opening;
-          if (Date.parse(time) < Date.parse(at))
-            result.problem = "Check the end of " + event.name + ". It cannot precede its start.";
-          const chapter = {name:event.name, at, until:time, objective:event.objective, rewards:event.rewards, unlocks:[],
-            affectsPasses:event.after === "fort" || event.after === "flags"};
-          if (event.notes) chapter.notes = event.notes;
-          items.push(chapter);
-          byIndex.set(i, chapter);
-        } else {
-          const chapter = byIndex.get(event.parent) ?? items.findLast(c => c.until <= time) ?? items[0];
-          if (!chapter) throw Error("Add a chapter before its unlocks.");
-          chapter.unlocks.push({name:event.name, at:time});
-        }
-      }
-      for (const chapter of items) {
-        chapter.unlocks.sort((a,b) => a.at.localeCompare(b.at));
-        // Keep untimed historical notes in their original positions.
-        if (chapter.notes) {
-          for (const [position, name] of chapter.notes) chapter.unlocks.splice(position, 0, {name});
-          delete chapter.notes;
-        }
-        const delayed = chapter.unlocks.filter(u => u.at > chapter.until);
-        if (template.countdowns && delayed.length === 1) {
-          if (/^Pass 4(?: \(Z5\))?$/.test(delayed[0].name))
-            chapter.countdown = {target:"Pass 4", action:"Semi-protected"};
-          if (delayed[0].name === "Ziggurat Capture")
-            chapter.countdown = {target:"The Great Ziggurat", action:"Open for contention"};
-        }
-      }
-    }
-    schedule.tracks = [{name:"Lost Kingdom", items}];
-    return result;
-  }
-
   // Pinned times belong to a single KvK. Shared versions can only store relative minutes.
   function reusable(template, inputs, overrides) {
     const copy = structuredClone(template);

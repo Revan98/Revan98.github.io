@@ -69,11 +69,7 @@ const timelineTemplates = (() => {
       if (linked) next.events[index].name = change.event.name;
       else {
         const event = { ...change.event };
-        if (old?.objective) {
-          event.objective = old.objective;
-          if (old.rewards) event.rewards = old.rewards;
-          if (old.notes) event.notes = old.notes;
-        }
+        if (old?.objective) event.objective = old.objective;
         if (keepTrack) {
           const j = first ? track : next.series.length;
           event.series = j;

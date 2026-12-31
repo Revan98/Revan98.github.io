@@ -26,9 +26,55 @@ function displayKvkTimeline(schedule) {
   disposeTimeline = renderTimeline(root, schedule);
 }
 
+// The workbook test is isolated from the read and write paths used by Settings.
+function isLocalTimelineHost() {
+  return location.protocol === "file:" ||
+    /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname);
+}
+
+function isLocalTimeline(number) {
+  return isLocalTimelineHost() && String(kvkContext.kd) === "2247" && [1, 2, 3, 6, 7, 8, 9].includes(number);
+}
+
+// Load only the requested local file. Concurrent visits share the same request.
+const timelinePreviewFiles = new Map();
+async function loadTimelineFile(src) {
+  if (!timelinePreviewFiles.has(src)) {
+    timelinePreviewFiles.set(src, new Promise((resolve, reject) => {
+      const file = document.createElement("script");
+      file.src = src;
+      file.onload = resolve;
+      file.onerror = () => {
+        timelinePreviewFiles.delete(src);
+        reject(new Error("Cannot load " + src));
+      };
+      document.head.append(file);
+    }));
+  }
+  await timelinePreviewFiles.get(src);
+}
+
+async function loadTimelinePreview(number) {
+  const recent = number === 9;
+  const src = recent ? "js/timelineKvk9.local.js" : "js/timelineHistory.local.js";
+  const loaded = recent ? typeof localKvk9Schedule === "function" : typeof localHistoricalSchedule === "function";
+  if (!loaded) await loadTimelineFile(src);
+  return recent ? localKvk9Schedule() : localHistoricalSchedule(number);
+}
+
 async function initTimeline() {
   const request = ++timelineRequest;
   try {
+    const number = Number(kvkContext.kvkNumber);
+    if (isLocalTimeline(number)) {
+      try {
+        const preview = await loadTimelinePreview(number);
+        if (request === timelineRequest) displayKvkTimeline(preview);
+        return;
+      } catch (error) {
+        console.warn("Local timeline preview unavailable. Loading the saved timeline.", error);
+      }
+    }
     const row = await readKvkTimeline();
     if (request === timelineRequest) displayKvkTimeline(row?.schedule);
   } catch (error) {
@@ -400,9 +446,9 @@ function renderTimeline(root, data) {
     if (Array.isArray(stage.items)) track(stage.name, stage.items.length + " stages", stage.items, "chapters");
   }
 
-  // Use the flat milestones only for older schedules without chapter tracks.
+  // Events with an identical UTC time share a single marker and tooltip.
   const groups = [];
-  for (const event of (data.tracks?.some(t => t.items?.length) ? [] : [...data.events]).sort((a,b) => Date.parse(a.at)-Date.parse(b.at))) {
+  for (const event of [...data.events].sort((a,b) => Date.parse(a.at)-Date.parse(b.at))) {
     const last = groups.at(-1);
     if (last && Date.parse(last.at) === Date.parse(event.at)) {
       last.name += " / " + event.name;

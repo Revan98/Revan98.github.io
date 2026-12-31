@@ -6,7 +6,10 @@
   const KEY_VACATION_LIST = "vacation_list";
   const KEY_MIN_DKP = "min_dkp";
   const KEY_MIN_DKP_SIG = "min_dkp_signature";
+  const KEY_CALCULATE_DKP = "calculate_dkp";
 
+  const dkpToggle = document.getElementById("calculate-dkp");
+  const scoringSettings = document.getElementById("dkp-scoring-settings");
   const t4Element = document.getElementById("t4");
   const t5Element = document.getElementById("t5");
   const deadsElement = document.getElementById("deads");
@@ -71,6 +74,8 @@
   setExportEnabled(false);
 
   async function loadAllFromStorage() {
+    dkpToggle.checked = (await localforage.getItem(KEY_CALCULATE_DKP)) !== false;
+    syncDkpMode();
     const savedMultipliers = await localforage.getItem(KEY_MULTIPLIERS);
     if (savedMultipliers) multipliers = savedMultipliers;
     const savedPowerRanges = await localforage.getItem(KEY_POWER_RANGES);
@@ -279,20 +284,26 @@
     if (!file) throw new Error("No file provided");
     const arrBuf = await file.arrayBuffer();
     const workbook = XLSX.read(arrBuf, { type: "array" });
-    const first = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[first];
+    // Deep scans put the kingdom summary before the individual governors.
+    const idHeaders = ["governor id", "character id", "id"];
+    const normalizeHeader = (key) => key.trim().toLowerCase().replace(/\s+/g, " ");
+    const sheet = workbook.Sheets.Governors;
+    if (!sheet) throw new Error(`${file.name} must contain a worksheet named exactly "Governors".`);
     const json = XLSX.utils.sheet_to_json(sheet, { defval: null });
+    if (!json.length || !Object.keys(json[0]).some((key) => idHeaders.includes(normalizeHeader(key)))) {
+      throw new Error(`The Governors sheet in ${file.name} needs data and a Governor ID, Character ID or ID column.`);
+    }
 
     return json.map((row) => {
       const normalized = {};
       Object.keys(row).forEach((columnKey) => {
-        const key = String(columnKey).trim().toLowerCase();
+        const key = normalizeHeader(columnKey);
         const value = row[columnKey];
-        if (["character id", "id"].includes(key)) normalized.ID = value;
+        if (idHeaders.includes(key)) normalized.ID = value;
         else if (["username", "name"].includes(key)) normalized.Name = value;
         else if (["current power", "power"].includes(key))
           normalized.Power = value;
-        else if (["total kill points", "killpoints", "kills"].includes(key))
+        else if (["total kill points", "kill points", "killpoints", "kills"].includes(key))
           normalized.Killpoints = value;
         else if (["deaths", "deads"].includes(key)) normalized.Deads = value;
         else if (["t4", "t4 kills", "tier 4 kills"].includes(key))
@@ -303,7 +314,8 @@
           ["ch", "city hall", "cityhall", "city hall level"].includes(key)
         )
           normalized.CH = value;
-        else if (["acclaim"].includes(key)) normalized["Acclaim"] = value;
+        else if (key === "acclaim") normalized.Acclaim = value;
+        else if (key === "healed troops") normalized.healedTroops = value;
         else normalized[columnKey] = value;
       });
       return normalized;
@@ -406,7 +418,13 @@
     destroySiteTable(table);
     table.style.display = "none";
     progressElement.value = 0;
-    resultsInfo.textContent = "Calculate DKP again to update the results.";
+    resultsInfo.textContent = "Run the calculation again to update the results.";
+  }
+
+  function syncDkpMode() {
+    scoringSettings.hidden = !dkpToggle.checked;
+    clearMinButton.hidden = !dkpToggle.checked;
+    runButton.textContent = dkpToggle.checked ? "Calculate DKP" : "Calculate gains";
   }
 
   function filterDeadsPlayers() {
@@ -469,6 +487,13 @@
     }
   }
 
+  dkpToggle.addEventListener("change", () => {
+    syncDkpMode();
+    resetResults();
+    localforage.setItem(KEY_CALCULATE_DKP, dkpToggle.checked).catch(() => {
+      showToast("Could not save your DKP preference in this browser.", "error");
+    });
+  });
   ignoreCityHallElement.addEventListener("change", resetResults);
   enablePenalties.addEventListener("change", () => {
     if (enablePenalties.checked && !penaltyRows.size) deadsPicker.open = true;
@@ -519,6 +544,13 @@
   function safeNumber(value) {
     const numericValue = Number(value);
     return Number.isFinite(numericValue) ? numericValue : 0;
+  }
+
+  function healedGain(startRow, endRow) {
+    const values = [startRow.healedTroops, endRow.healedTroops];
+    const missing = (value) => value == null || String(value).trim() === "" || !Number.isFinite(Number(value));
+    if (values.some(missing)) return null;
+    return Math.round(endRow.healedTroops - startRow.healedTroops);
   }
 
   function isVacationRow(row) {
@@ -607,7 +639,23 @@
     return Number.isFinite(cityHallLevel) ? cityHallLevel : null;
   }
 
-  async function calculateDkp(firstFile, secondFile, penalties) {
+  function dkpFields(id, power, t4Gain, t5Gain, deadsGain) {
+    const minimum = minDkpMap[id] !== undefined
+      ? Number(minDkpMap[id])
+      : Math.round(power * getMinDkpPercent(power));
+    const score = Math.round(t4Gain * multipliers.t4 + t5Gain * multipliers.t5 + deadsGain * multipliers.deads);
+    const ratio = minimum ? score / minimum : 0;
+    return {
+      "Min DKP": Math.round(minimum),
+      DKP: score,
+      "DKP%": Number.isFinite(ratio) ? Number(ratio.toFixed(4)) : 0,
+      "Sum Min DKP": 0,
+      "Sum DKP": 0,
+      "Sum DKP%": 0,
+    };
+  }
+
+  async function calculateResults(firstFile, secondFile, penalties, includeDkp) {
     setExportEnabled(false);
     progressElement.value = 5;
 
@@ -627,6 +675,9 @@
       return rowsById;
     };
 
+    const includeHealed = [df1Raw, df2Raw].every((rows) =>
+      Object.hasOwn(rows[0], "healedTroops"),
+    );
     const map1 = mapById(df1Raw);
     const map2 = mapById(df2Raw);
 
@@ -643,22 +694,19 @@
       filteredIds = allIds.filter((id) => {
         const firstCityHallLevel = getCityHallLevelFromRow(map1[id]);
         const secondCityHallLevel = getCityHallLevelFromRow(map2[id]);
-        if ((firstCityHallLevel !== null && firstCityHallLevel >= 25) || (secondCityHallLevel !== null && secondCityHallLevel >= 25))
-          return true;
-        return false;
+        return firstCityHallLevel === 25 || secondCityHallLevel === 25;
       });
 
       skippedCount = allIds.length - filteredIds.length;
     }
 
-    await ensureMinDkpForIds(filteredIds, df1Raw, df2Raw, map1, map2);
+    if (includeDkp) {
+      await ensureMinDkpForIds(filteredIds, df1Raw, df2Raw, map1, map2);
+    }
     progressElement.value = 55;
 
     const results = [];
     let reducedCount = 0;
-    const tier4Multiplier = multipliers.t4,
-      tier5Multiplier = multipliers.t5,
-      deadsMultiplier = multipliers.deads;
 
     for (const id of filteredIds) {
       const startRow = map1[id] || {};
@@ -672,13 +720,6 @@
 
       // Score the same whole-number gain that appears in the grid and exports.
       const deadsGain = adjustedDeadsGain(deadsDiff, penalties.get(id));
-
-      const minDkp =
-        minDkpMap[id] !== undefined
-          ? Number(minDkpMap[id])
-          : Math.round(powerValue * getMinDkpPercent(powerValue));
-      const dkpScore = Math.round(tier4Gain * tier4Multiplier + tier5Gain * tier5Multiplier + deadsGain * deadsMultiplier);
-      const dkpPercent = minDkp ? dkpScore / minDkp : 0;
 
       const status =
         startRow.Power === undefined || startRow.Power === null || startRow.Power === ""
@@ -695,16 +736,9 @@
         "T4 gained": Math.round(tier4Gain),
         "T5 gained": Math.round(tier5Gain),
         "Deads gained": Math.round(deadsGain),
-        "Min DKP": Math.round(minDkp),
-        DKP: Math.round(dkpScore),
-        "DKP%": Number.isFinite(dkpPercent) ? Number(dkpPercent.toFixed(4)) : 0,
-        "Sum Min DKP": 0,
-        "Sum DKP": 0,
-        "Sum DKP%": 0,
+        ...(includeHealed ? { Healed: healedGain(startRow, endRow) } : {}),
+        ...(includeDkp ? dkpFields(id, powerValue, tier4Gain, tier5Gain, deadsGain) : {}),
         Status: status,
-        "T4 Kills": safeNumber(endRow["T4 Kills"] ?? startRow["T4 Kills"]),
-        "T5 Kills": safeNumber(endRow["T5 Kills"] ?? startRow["T5 Kills"]),
-        Killpoints: safeNumber(endRow.Killpoints ?? startRow.Killpoints),
         Deads: safeNumber(endRow.Deads ?? startRow.Deads),
         "Power diff": Math.round(safeNumber(endRow.Power) - safeNumber(startRow.Power)),
         Acclaim: safeNumber(endRow["Acclaim"]),
@@ -713,7 +747,7 @@
 
       if (status === "missing in start" || status === "missing in new") {
         Object.keys(row).forEach((key) => {
-          if (!["ID", "Name", "Power", "Status", "Vacation"].includes(key)) {
+          if (!["ID", "Name", "Power", "Status", "Vacation", "Healed"].includes(key)) {
             row[key] = 0;
           }
         });
@@ -723,21 +757,20 @@
       results.push(row);
     }
 
-    await applyFarmRollups(results);
+    if (includeDkp) {
+      await applyFarmRollups(results);
+      results.sort((a, b) => b.DKP - a.DKP);
+    }
 
-    const visibleResults = results;
-
-    visibleResults.sort((firstVisibleResult, secondVisibleResult) => secondVisibleResult.DKP - firstVisibleResult.DKP);
-
-    lastResults = visibleResults;
-    if (visibleResults.length) {
-      createResultsGrid(visibleResults);
+    lastResults = results;
+    if (results.length) {
+      createResultsGrid(results);
       setExportEnabled(true);
     } else {
       resetResults();
     }
     progressElement.value = 100;
-    resultsInfo.textContent = `Calculated ${visibleResults.length} rows (skipped ${skippedCount} due to CH<25).`;
+    resultsInfo.textContent = `Calculated ${results.length} rows (skipped ${skippedCount} by the CH25 filter).`;
     if (penalties.size) {
       resultsInfo.textContent += ` Reduced deads gained for ${reducedCount} of ${penalties.size} selected IDs.`;
     }
@@ -886,15 +919,16 @@
     const penalties = readDeadsPenalties();
     if (!penalties) return;
 
-    const controls = [runButton, deadsAdjustment, ignoreCityHallElement, file1Element, file2Element];
+    const controls = [runButton, dkpToggle, deadsAdjustment, ignoreCityHallElement, file1Element, file2Element];
     controls.forEach((element) => { element.disabled = true; });
-    multipliers.t4 = parseFloat(t4Element.value) || 0;
-    multipliers.t5 = parseFloat(t5Element.value) || 0;
-    multipliers.deads = parseFloat(deadsElement.value) || 0;
+    if (dkpToggle.checked) {
+      multipliers.t4 = parseFloat(t4Element.value) || 0;
+      multipliers.t5 = parseFloat(t5Element.value) || 0;
+      multipliers.deads = parseFloat(deadsElement.value) || 0;
+    }
     progressElement.value = 2;
     try {
-      await calculateDkp(firstFile, secondFile, penalties);
-      await saveMinDkpMap();
+      await calculateResults(firstFile, secondFile, penalties, dkpToggle.checked);
     } catch (error) {
       console.error(error);
       showToast("Error during calculation: " + (error.message || error));

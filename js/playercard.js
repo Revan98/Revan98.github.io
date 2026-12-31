@@ -162,13 +162,13 @@ async function renderPlayerCard(governorId) {
 
 function renderHistoryCards(rows) {
   document.getElementById("pc-history-table").innerHTML = rows.length
-    ? renderKvkGainBoxes(rows, { includeAcclaim: true })
+    ? renderKvkGainBoxes(rows)
     : `<div class="pc-empty">No historical KvK data found.</div>`;
 }
 
 function renderFarmKvKCards(rows) {
   const container = document.getElementById("pc-farm-kvk-table");
-  container.innerHTML = renderFarmKvKGroups(rows, { includeAcclaim: true })
+  container.innerHTML = renderFarmKvKGroups(rows)
     .map(
       (group, index) => `<div class="pc-farm-kvk-group${index === 0 ? " is-open" : ""}">
       <div class="pc-farm-kvk-label">

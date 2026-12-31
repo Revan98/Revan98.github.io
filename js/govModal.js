@@ -30,6 +30,8 @@ const CHART_SERIES = [
   { key: "t4Diff", label: "T4 Diff", color: "#28a745" },
   { key: "t5Diff", label: "T5 Diff", color: "#ffc107" },
   { key: "deadsDiff", label: "Deads Diff", color: "#6f42c1" },
+  { key: "acclaim", label: "Acclaim", color: "#db8b24" },
+  { key: "healed", label: "Healed", color: "#16a9a2" },
 ];
 
 let chartSeries = [];
@@ -39,11 +41,11 @@ const getChartStat = (key) =>
   CHART_SERIES.find((seriesItem) => seriesItem.key === key) ?? CHART_SERIES[0];
 
 function chartStatData(stat) {
-  return chartSeries.map((row) => Number(row[stat.key] || 0));
+  return chartSeries.map((row) => row[stat.key] == null ? null : Number(row[stat.key]));
 }
 
 function renderChartButtons() {
-  return CHART_SERIES.map(
+  return CHART_SERIES.filter(stat => stat.key !== "healed" || kvkContext.showHealed).map(
     (seriesEntry) =>
       `<button type="button" class="chart-stat-btn${seriesEntry.key === activeChartKey ? " active" : ""}" ` +
       `data-key="${seriesEntry.key}" aria-pressed="${seriesEntry.key === activeChartKey}" ` +

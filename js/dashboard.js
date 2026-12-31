@@ -46,7 +46,7 @@ function renderDeadsPowerDiffStack(deadsDiff, powerDiff) {
         <span class="troop-diff-label">Dead</span>${formatSignedNumber(deads)}
       </div>
       <div class="${power >= 0 ? "diff-positive" : "diff-negative"}">
-        <span class="troop-diff-label">Pwr</span>${formatSignedNumber(power)}
+        <span class="troop-diff-label">Pwr</span>${powerDiff == null ? "—" : formatSignedNumber(power)}
       </div>
     </div>
   `;
@@ -145,6 +145,18 @@ const COLUMNS = [
     cellRenderer: (params) =>
       renderDeadsPowerDiffStack(params.data.deadsDiff, params.data.powerDiff),
   },
+  {
+    colId: "acclaim",
+    headerName: "Acclaim",
+    valueGetter: (params) => params.data.acclaim == null ? null : Number(params.data.acclaim),
+    cellRenderer: (params) => params.data.acclaim == null ? "—" : formatNumber(params.data.acclaim),
+  },
+  {
+    colId: "healed",
+    headerName: "Healed",
+    valueGetter: (params) => params.data.healed == null ? null : Number(params.data.healed),
+    cellRenderer: (params) => params.data.healed == null ? "—" : formatNumber(params.data.healed),
+  },
   sumMetricColumn({
     headerName: "Min DKP",
     field: "minDkp",
@@ -171,6 +183,8 @@ const COLUMNS = [
     : { flex: 1, minWidth: 130, getQuickFilterText: noQuickFilter, ...columnDefinition },
 );
 
+const visibleColumns = () => COLUMNS.filter(column => column.colId !== "healed" || kvkContext.showHealed);
+
 const EXPORT_COLUMNS = [
   ["ID", "id"],
   ["Name", "name"],
@@ -178,6 +192,8 @@ const EXPORT_COLUMNS = [
   ["T4 gained", "t4Diff"],
   ["T5 gained", "t5Diff"],
   ["Deads gained", "deadsDiff"],
+  ["Acclaim", "acclaim"],
+  ["Healed", "healed"],
   ["Min DKP", "minDkp"],
   ["DKP", "dkp"],
   ["DKP%", "dkpPercent", true],
@@ -192,6 +208,7 @@ const EXPORT_COLUMNS = [
 const SUM_FIELDS = new Set(["sumMinDkp", "sumDkp", "sumDkpPercent"]);
 const exportColumns = () =>
   EXPORT_COLUMNS.filter(({ data }) =>
+    (data !== "healed" || kvkContext.showHealed) &&
     (scoringEnabled || !Object.hasOwn(PENDING_SCORES, data)) && (hasSums || !SUM_FIELDS.has(data)));
 const exportFilename = () => getExportFileName().replace(/\.csv$/, "");
 
@@ -355,7 +372,7 @@ function initTable(rowData) {
   gridApi = agGrid.createGrid(gridElement, {
     theme: createSiteTheme(),
     rowData,
-    columnDefs: COLUMNS,
+    columnDefs: visibleColumns(),
     defaultColDef: { resizable: true, suppressMovable: true },
     rowHeight: ROW_HEIGHT,
     headerHeight: HEADER_HEIGHT,
@@ -473,6 +490,8 @@ function renderCard(row, rowIndex, rank) {
       ${field("Killpoints", `<span class="${kpCssClass}">${formatSignedNumber(row.killPointsDiff)}</span>`)}
       ${field("T4 / T5", renderTroopDiffStack(row.t4Diff, row.t5Diff))}
       ${field("Deads / Power", renderDeadsPowerDiffStack(row.deadsDiff, row.powerDiff))}
+      ${field("Acclaim", row.acclaim == null ? "—" : formatNumber(row.acclaim))}
+      ${kvkContext.showHealed ? field("Healed", row.healed == null ? "—" : formatNumber(row.healed)) : ""}
       ${field("Min DKP", metric(row.minDkp, row.sumMinDkp, formatNumber))}
       ${field("DKP", metric(row.dkp, row.sumDkp, formatNumber))}
       ${field("DKP %", metric(row.dkpPercent, row.sumDkpPercent, formatPercent))}
@@ -524,7 +543,7 @@ function scheduleCardLayout() {
   });
 }
 
-const CARD_SORT_COLUMNS = COLUMNS.filter(column => column.sortable !== false).map(column => column.colId);
+const cardSortColumns = () => visibleColumns().filter(column => column.sortable !== false).map(column => column.colId);
 const cardSortColumn = (columnId) => COLUMNS.find((column) => column.colId === columnId);
 let cardSort = { colId: "dkp", dir: "desc" };
 let cardSortElement = null;
@@ -559,7 +578,7 @@ function buildCardSortControls() {
 
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Sort cards by");
-  for (const columnId of CARD_SORT_COLUMNS) {
+  for (const columnId of cardSortColumns()) {
     const option = document.createElement("option");
     option.value = columnId;
     option.textContent = cardSortColumn(columnId).headerName;
@@ -614,11 +633,15 @@ function renderTopPlayers(players, dkpKey) {
 }
 
 function renderTotals(rows = []) {
-  const fields = { t4: "t4Diff", t5: "t5Diff", deads: "deadsDiff", kp: "killPointsDiff" };
+  const fields = { t4: "t4Diff", t5: "t5Diff", deads: "deadsDiff", kp: "killPointsDiff", acclaim: "acclaim" };
+  const healedBox = document.querySelector('.stat-box[data-stat="healed"]');
+  healedBox.style.display = kvkContext.showHealed ? "" : "none";
+  if (kvkContext.showHealed) fields.healed = "healed";
   for (const [stat, field] of Object.entries(fields)) {
     const total = rows.reduce((sum, row) => sum + toNumberOrZero(row[field]), 0);
     const element = document.querySelector(`.stat-box[data-stat="${stat}"] .stat-value`);
-    if (element) element.textContent = total.toLocaleString();
+    if (element) element.textContent = (stat === "acclaim" || stat === "healed") && !rows.some(row => row[field] != null)
+      ? "—" : total.toLocaleString();
   }
 }
 

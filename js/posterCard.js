@@ -494,24 +494,23 @@ function renderPosterContent(context, data, iconMap, width) {
       ["Power", formatNumber(scan.power)],
       ["Kill Points", formatNumber(scan.killPoints)],
       ["Deaths", formatNumber(scan.deaths)],
-      ["Ranged Points", formatNumber(scan.rangedPoints)],
+      ["Acclaim", scan.acclaim == null ? "—" : formatNumber(scan.acclaim)],
       ["T1", formatNumber(scan.t1)],
       ["T2", formatNumber(scan.t2)],
       ["T3", formatNumber(scan.t3)],
       ["T4", formatNumber(scan.t4)],
       ["T5", formatNumber(scan.t5)],
+      ["Ranged Points", formatNumber(scan.rangedPoints)],
       ["RSS Gathered", formatNumber(scan.rssGathered)],
       ["RSS Assistance", formatNumber(scan.rssAssistance)],
       ["Helps", formatNumber(scan.helps)],
     ];
-    const statColumns = 4;
+    const statRows = [stats.slice(0, 4), stats.slice(4, 9), stats.slice(9)];
     const boxGap = 12;
     const boxHeight = 56;
-    const boxWidth = (contentWidth - boxGap * (statColumns - 1)) / statColumns;
-    for (let start = 0; start < stats.length; start += statColumns) {
-      const rowStats = stats.slice(start, start + statColumns);
-      const rowWidth = rowStats.length * boxWidth + (rowStats.length - 1) * boxGap;
-      let boxX = padX + (contentWidth - rowWidth) / 2;
+    for (const rowStats of statRows) {
+      const boxWidth = (contentWidth - boxGap * (rowStats.length - 1)) / rowStats.length;
+      let boxX = padX;
       rowStats.forEach(([label, value]) => {
         drawFrostedBox(context, boxX, y, boxWidth, boxHeight);
         posterText(
