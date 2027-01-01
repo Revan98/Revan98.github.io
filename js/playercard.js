@@ -160,15 +160,20 @@ async function renderPlayerCard(governorId) {
   }
 }
 
+function playerCardStats(row) {
+  const healed = row.hasFarmRollup ? row.sumHealed : row.healed;
+  return row.showHealed && healed == null ? { ...row, showHealed: false } : row;
+}
+
 function renderHistoryCards(rows) {
   document.getElementById("pc-history-table").innerHTML = rows.length
-    ? renderKvkGainBoxes(rows)
+    ? renderKvkGainBoxes(rows.map(playerCardStats))
     : `<div class="pc-empty">No historical KvK data found.</div>`;
 }
 
 function renderFarmKvKCards(rows) {
   const container = document.getElementById("pc-farm-kvk-table");
-  container.innerHTML = renderFarmKvKGroups(rows)
+  container.innerHTML = renderFarmKvKGroups(rows.map(playerCardStats))
     .map(
       (group, index) => `<div class="pc-farm-kvk-group${index === 0 ? " is-open" : ""}">
       <div class="pc-farm-kvk-label">

@@ -26,9 +26,16 @@ function headerMap(headers) {
   return rowsByKey;
 }
 
-function rowValue(row, headers, columnName, fallback = 0) {
+function rowValue(row, headers, columnName) {
   const index = headers[columnName];
-  return index === undefined ? fallback : row[index];
+  return index === undefined ? undefined : importToText(row[index], null);
+}
+
+// Missing headers are omitted. Only explicit blanks can clear a stored value.
+// Older clients also sent null for missing headers, so mark intentional clears.
+function prepareImportRow(row) {
+  const blankFields = Object.keys(row).filter((key) => row[key] === null);
+  return blankFields.length ? { ...row, blankFields } : row;
 }
 
 function normalizeImportDate(sheetName) {
@@ -44,8 +51,8 @@ function normalizeImportDate(sheetName) {
 }
 
 function optionalStat(row, headers, name, id, sheet) {
-  const raw = importToText(rowValue(row, headers, name, null), null);
-  if (raw === null) return null;
+  const raw = rowValue(row, headers, name);
+  if (raw == null) return raw;
   const value = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw)
     ? Number(raw.replaceAll(",", "")) : NaN;
   if (!Number.isSafeInteger(value) || (name === "Power" && value < 0)) {
@@ -55,49 +62,17 @@ function optionalStat(row, headers, name, id, sheet) {
   return value;
 }
 
-function toStatRow(row, headers) {
-  const id = importToInt(rowValue(row, headers, "ID"));
-  if (!id) return null;
-  const minDkp = rowValue(row, headers, "Min DKP");
-  const dkp = rowValue(row, headers, "DKP");
-  const dkpPercent = rowValue(row, headers, "DKP%");
-  return {
-    id,
-    name: importToText(rowValue(row, headers, "Name", ""), ""),
-    power: importToInt(rowValue(row, headers, "Power")),
-    kp: importToInt(rowValue(row, headers, "Killpoints")),
-    t4: importToInt(rowValue(row, headers, "T4 Kills")),
-    t5: importToInt(rowValue(row, headers, "T5 Kills")),
-    deads: importToInt(rowValue(row, headers, "Deads")),
-    powerDiff: optionalStat(row, headers, "Power diff", id),
-    kpDiff: importToInt(rowValue(row, headers, "KP gained")),
-    t4Diff: importToInt(rowValue(row, headers, "T4 gained")),
-    t5Diff: importToInt(rowValue(row, headers, "T5 gained")),
-    deadsDiff: importToInt(rowValue(row, headers, "Deads gained")),
-    minDkp: importToInt(minDkp),
-    dkp: importToInt(dkp),
-    dkpPercent: importToFloat(dkpPercent),
-    sumMinDkp: importToInt(rowValue(row, headers, "Sum Min DKP", minDkp)),
-    sumDkp: importToInt(rowValue(row, headers, "Sum DKP", dkp)),
-    sumDkpPercent: importToFloat(rowValue(row, headers, "Sum DKP%", dkpPercent)),
-    vacation: importToText(rowValue(row, headers, "Vacation", "NO"), "NO"),
-    status: importToText(rowValue(row, headers, "Status", "OK"), "OK"),
-    acclaim: optionalStat(row, headers, "Acclaim", id),
-    healed: optionalStat(row, headers, "Healed", id),
-  };
-}
-
-// Dashboard exports omit the lifetime totals. A blank is not a recorded zero.
-function dashboardStatRow(row, headers, sheet) {
-  const cell = (name) => importToText(rowValue(row, headers, name, null), null);
+// All dated imports distinguish omitted values from recorded zeros.
+function toStatRow(row, headers, sheet) {
+  const cell = (name) => rowValue(row, headers, name);
   const id = importToInt(cell("ID"));
   if (!id) return null;
   const integer = (name) => optionalStat(row, headers, name, id, sheet);
   const ratio = (name) => {
     const raw = cell(name);
-    if (raw === null) return null;
+    if (raw == null) return raw;
     const value = Number(raw.replace(",", ".").replace(/%$/, ""));
-    if (!Number.isFinite(value)) return null;
+    if (!Number.isFinite(value)) return undefined;
     return raw.endsWith("%") ? value / 100 : value;
   };
   return {
@@ -144,8 +119,12 @@ function lilithRows(raw) {
     if (raw[i].every((v) => !importToText(v))) continue;
     const member = {};
     for (const { key, label, index } of columns) {
+      if (index < 0) continue;
       const cell = importToText(raw[i][index]);
-      if (!cell && !required.has(key)) continue;
+      if (!cell && !required.has(key)) {
+        member[key] = null;
+        continue;
+      }
       if (key === "name" && cell) {
         member.name = cell;
         continue;
@@ -195,7 +174,7 @@ function parseWorkbook(workbook, dashboard = false, singleDate = "", fileName = 
     if (dashboard && headers.ID === undefined) throw new Error(`Sheet "${sheet}" needs an ID column.`);
     const byId = new Map();
     for (const row of raw.slice(1)) {
-      const stat = dashboard ? dashboardStatRow(row, headers, sheet) : toStatRow(row, headers);
+      const stat = toStatRow(row, headers, sheet);
       if (stat) byId.set(stat.id, stat);
     }
     if (!byId.size) {
@@ -208,15 +187,15 @@ function parseWorkbook(workbook, dashboard = false, singleDate = "", fileName = 
 }
 
 async function checkFirstPower(snapshots, kvkNumber) {
-  if (snapshots.every((snap) => snap.rows.every((row) => row.power !== null))) return;
+  if (snapshots.every((snap) => snap.rows.every((row) => row.power != null))) return;
   const known = new Set(await supabaseRpc("dashboard_known_power_ids", { p_kvk_number: kvkNumber }));
   const missing = new Map();
   for (const snap of snapshots) {
     for (const row of snap.rows) {
       const id = String(row.id);
       if (known.has(id)) continue;
-      if (row.power === null && !missing.has(id)) missing.set(id, snap.date);
-      else if (row.power !== null) known.add(id);
+      if (row.power == null && !missing.has(id)) missing.set(id, snap.date);
+      else if (row.power != null) known.add(id);
     }
   }
   if (missing.size) {
@@ -301,7 +280,7 @@ async function runImport() {
       retryNote = " Check the snapshot before retrying the same file.";
       const result = await supabaseRpc("kvk_import_snapshot", {
         p_kingdom: kingdom, p_kvk_number: kvkNumber, p_kvk_name: kvkName,
-        p_date: date, p_rows: { source: "lilith", rows },
+        p_date: date, p_rows: { source: "lilith", rows: rows.map(prepareImportRow) },
       }, { auth: true });
       if (result?.rows !== totalRows) throw new Error("Could not verify the saved governor count.");
     } else {
@@ -323,7 +302,7 @@ async function runImport() {
               p_kvk_number: kvkNumber,
               p_kvk_name: kvkName || "KvK",
               p_date: snap.date,
-              p_rows: chunk,
+              p_rows: chunk.map(prepareImportRow),
             },
             { auth: true },
           );

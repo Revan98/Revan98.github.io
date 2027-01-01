@@ -490,22 +490,31 @@ function renderPosterContent(context, data, iconMap, width) {
   y += 18;
 
   if (scan) {
-    const stats = [
+    const mainStats = [
       ["Power", formatNumber(scan.power)],
       ["Kill Points", formatNumber(scan.killPoints)],
       ["Deaths", formatNumber(scan.deaths)],
-      ["Acclaim", scan.acclaim == null ? "—" : formatNumber(scan.acclaim)],
+    ];
+    if (scan.healedTroops != null && String(scan.healedTroops).trim() !== "") {
+      mainStats.push(["Healed", formatNumber(scan.healedTroops)]);
+    }
+    mainStats.push(["Acclaim", scan.acclaim == null ? "—" : formatNumber(scan.acclaim)]);
+    const tierStats = [
       ["T1", formatNumber(scan.t1)],
       ["T2", formatNumber(scan.t2)],
       ["T3", formatNumber(scan.t3)],
       ["T4", formatNumber(scan.t4)],
       ["T5", formatNumber(scan.t5)],
+    ];
+    const otherStats = [
       ["Ranged Points", formatNumber(scan.rangedPoints)],
       ["RSS Gathered", formatNumber(scan.rssGathered)],
       ["RSS Assistance", formatNumber(scan.rssAssistance)],
       ["Helps", formatNumber(scan.helps)],
     ];
-    const statRows = [stats.slice(0, 4), stats.slice(4, 9), stats.slice(9)];
+    const civilisation = scan.civilization?.trim();
+    if (civilisation) otherStats.push(["Civilisation", civilisation]);
+    const statRows = [mainStats, tierStats, otherStats];
     const boxGap = 12;
     const boxHeight = 56;
     for (const rowStats of statRows) {
@@ -521,12 +530,15 @@ function renderPosterContent(context, data, iconMap, width) {
           "600 12px 'DM Sans', sans-serif",
           "#b9a8f5",
         );
+        const valueFont = "700 17px 'DM Sans', sans-serif";
+        context.font = valueFont;
+        const scale = Math.min(1, (boxWidth - 12) / context.measureText(value).width);
         posterText(
           context,
           value,
           boxX + boxWidth / 2,
           y + 39,
-          "700 17px 'DM Sans', sans-serif",
+          `700 ${17 * scale}px 'DM Sans', sans-serif`,
           "#f3f1ff",
         );
         boxX += boxWidth + boxGap;

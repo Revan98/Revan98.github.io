@@ -90,6 +90,10 @@
               Keep the original Lilith filename to fill in the kingdom and report end date.
               Lilith imports count only T4 and T5 deaths toward Deads gained.
             </p>
+            <p>
+              Healed, Acclaim and Power diff are optional. Omit a column to keep saved stats
+              for that date. A blank cell clears the value. Enter zero to record a zero.
+            </p>
             <div class="put-in-row">
               <label>Kingdom: <input id="kvk-kingdom" class="file" type="text" placeholder="2247" /></label>
               <label>KvK number: <input id="kvk-number" class="file" type="number" min="1" max="9999" placeholder="1" /></label>
@@ -97,8 +101,7 @@
             </div>
             <p id="kvk-minimums" hidden>
               Include Power for each governor’s first appearance. You can omit it on later snapshots.
-              The optional Healed column contains the gain from the DKP calculator.
-              Power diff comes only from the file. A blank keeps a saved difference or leaves it empty on a new row.
+              Healed is the gain from the DKP calculator. Power diff comes only from the file.
               After importing a new KvK, open its dashboard and save DKP settings to start scoring.
             </p>
             <div class="put-in-row">
@@ -118,9 +121,9 @@
           <div class="import-panel" id="panel-scan">
             <h2>Scan Import</h2>
             <p>
-              Only the worksheet named <strong>Governors</strong> is read. The scan saves all
-              deep scan fields and updates names and CH by Governor ID. A repeat import
-              updates matching governors on that date. The Player Card uses the newest scan.
+              Use the <strong>Governors</strong> worksheet with Governor ID, Name, Power and Kill Points.
+              All other columns, including CH, are optional. Omit a column to keep saved values.
+              A blank cell clears the corresponding stat, including CH. The Player Card uses the newest scan.
             </p>
             <div class="put-in-row">
               <label>Scan date: <input id="scan-date" class="file" type="date" /></label>
@@ -156,7 +159,7 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase.js"></script>
     <script src="js/importPage.js"></script>
-    <script src="js/kvkImport.js?v=20261231b"></script>
-    <script src="js/scanImport.js?v=20261231b"></script>
+    <script src="js/kvkImport.js?v=20261231d"></script>
+    <script src="js/scanImport.js?v=20261231d"></script>
   </body>
 </html>

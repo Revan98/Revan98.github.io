@@ -20,7 +20,7 @@ const SCAN_FIELDS = [
   { key: "buildingPower", label: "Building Power", type: "int", aliases: ["buildingpower"] },
   { key: "battlesWon", label: "Battles Won", type: "int", aliases: ["battleswon"] },
   { key: "battlesLost", label: "Battles Lost", type: "int", aliases: ["battleslost"] },
-  { key: "healedTroops", label: "Healed Troops", type: "int", aliases: ["healedtroops"] },
+  { key: "healedTroops", label: "Healed Troops", type: "int", aliases: ["healedtroops", "healed"] },
   { key: "totalKills", label: "Total Kills", type: "int", aliases: ["totalkills"] },
   { key: "allianceTag", label: "Alliance-Tag", type: "text", aliases: ["alliancetag", "tag"] },
   { key: "timesAutarch", label: "Times Autarch", type: "int", aliases: ["timesautarch"] },
@@ -28,7 +28,7 @@ const SCAN_FIELDS = [
   { key: "mostKillsInOneKvk", label: "Most Kills In One KvK", type: "int", aliases: ["mostkillsinonekvk"] },
   { key: "mostDeadsInOneKvk", label: "Most Deads In One KvK", type: "int", aliases: ["mostdeadsinonekvk"] },
   { key: "mostHealedInOneKvk", label: "Most Healed In One KvK", type: "int", aliases: ["mosthealedinonekvk"] },
-  { key: "civilization", label: "Civilization", type: "text", aliases: ["civilization"] },
+  { key: "civilization", label: "Civilisation", type: "text", aliases: ["civilization", "civilisation"] },
   { key: "id", label: "Governor ID", type: "int", required: true,
     aliases: ["governorid", "id", "characterid", "playerid", "userid", "govid"] },
   { key: "name", label: "Name", type: "text", required: true,
@@ -108,7 +108,8 @@ function parseScanSheet(workbook) {
     const out = {};
     for (const field of SCAN_FIELDS) {
       const col = match.columns[field.key];
-      if (col !== undefined) out[field.key] = scanValue(row[col], field, i + 1);
+      if (col === undefined) continue;
+      out[field.key] = scanValue(row[col], field, i + 1);
     }
     if (match.columns.id === undefined) continue;
     if (!out.id) throw new Error(`Missing Governor ID on Governors row ${i + 1}.`);
@@ -122,9 +123,8 @@ function describeScan(match, count) {
   const found = SCAN_FIELDS.filter((scanField) => match.columns[scanField.key] !== undefined).map((scanField) => scanField.label);
   const lines = [`${count.toLocaleString()} players found. Columns used: ${found.join(", ") || "none"}.`];
   const missingRequired = match.missing.filter((field) => field.required).map((field) => field.label);
-  const missingOptional = match.missing.filter((field) => !field.required).map((field) => field.label);
   if (missingRequired.length) lines.push(`Required columns missing: ${missingRequired.join(", ")}.`);
-  if (missingOptional.length) lines.push(`Not in the file (saved as empty): ${missingOptional.join(", ")}.`);
+  lines.push("Omitted columns keep saved values. Blank cells clear the corresponding stats, including CH.");
   if (match.unused.length) lines.push(`Ignored columns: ${match.unused.join(", ")}.`);
   return lines.join(" ");
 }
@@ -229,13 +229,13 @@ async function runScanImport() {
   updateScanButton();
   scanProgress.value = 0;
   try {
-    // A complete deep scan is committed together with its name and CH updates.
+    // Each batch includes only the scan values supplied for each governor.
     const batchSize = 5000;
     let sent = 0;
     for (let index = 0; index < rows.length; index += batchSize) {
       setStatus(scanStatus, `Importing… ${sent.toLocaleString()} / ${rows.length.toLocaleString()} players`);
       const chunk = rows.slice(index, index + batchSize);
-      const result = await supabaseRpc("scan_import", { p_date: date, p_rows: chunk }, { auth: true });
+      const result = await supabaseRpc("scan_import", { p_date: date, p_rows: chunk.map(prepareImportRow) }, { auth: true });
       if (result?.rows !== chunk.length) throw new Error("Could not verify the saved governor count.");
       sent += chunk.length;
       scanProgress.value = Math.round((sent / rows.length) * 100);
@@ -250,7 +250,7 @@ async function runScanImport() {
   } catch (event) {
     console.error("Scan import failed:", event);
     scanProgress.value = 0;
-    setStatus(scanStatus, "Import failed: " + event.message + " (Running the import again replaces what was sent.)", "err");
+    setStatus(scanStatus, "Import failed: " + event.message + " You can retry the same file.", "err");
     if (/signed out|expired|JWT/i.test(event.message)) {
       supabaseSignOut();
       await refreshAuthUi();
