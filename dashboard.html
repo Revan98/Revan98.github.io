@@ -12,12 +12,12 @@
       referrerpolicy="no-referrer"
     />
     <link rel="stylesheet" href="css/shared.css" />
-    <link rel="stylesheet" href="css/govcards.css" />
-    <link rel="stylesheet" href="css/grid.css" />
-    <link rel="stylesheet" href="css/dashboard.css?v=20261229" />
-    <link rel="stylesheet" href="css/powerRanges.css" />
-  </head>
-  <body>
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/settings.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <link rel="stylesheet" href="css/timeline.css" />
+    </head>
+  <body data-page="dashboard" data-grid data-cards>
     <header class="navbar" id="navbar">
       <div class="nav-container">
         <button class="hamburger" id="hamburger" aria-label="Menu">
@@ -260,13 +260,6 @@
               <h3>Total Healed</h3>
               <p class="stat-value"></p>
             </div>
-            <div class="info-box" hidden>
-              <h3 class="info-box-title">DKP calculation</h3>
-              <p class="info-box-formula"></p>
-              <p class="info-box-tip">
-                Click a governor's NAME to view their chart and history.
-              </p>
-            </div>
           </div>
 
           <p id="scoring-pending" hidden>DKP is pending. A KvK admin can open settings to save multipliers and power ranges.</p>
@@ -315,6 +308,23 @@
         </div>
       </div>
     </div>
+    <dialog id="dashboard-tour" class="dashboard-tour" aria-labelledby="dashboard-tour-title" aria-describedby="dashboard-tour-description">
+      <div id="dashboard-tour-spotlight" class="dashboard-tour-spotlight" aria-hidden="true"></div>
+      <section id="dashboard-tour-panel" class="dashboard-tour-panel">
+        <div aria-live="polite" aria-atomic="true">
+          <p id="dashboard-tour-progress" class="dashboard-tour-progress"></p>
+          <h2 id="dashboard-tour-title"></h2>
+          <p id="dashboard-tour-description"></p>
+        </div>
+        <div class="dashboard-tour-actions">
+          <button id="dashboard-tour-skip" type="button" class="shared-style-btn">Skip</button>
+          <span class="dashboard-tour-navigation">
+            <button id="dashboard-tour-back" type="button" class="shared-style-btn" hidden>Back</button>
+            <button id="dashboard-tour-next" type="button" class="primary">Next</button>
+          </span>
+        </div>
+      </section>
+    </dialog>
     <div id="equipTooltip" class="equip-tooltip" style="display: none"></div>
     <script
       src="https://cdnjs.cloudflare.com/ajax/libs/ag-grid/36.2.0/ag-grid-community.noStyle.js"
